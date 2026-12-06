@@ -16,11 +16,19 @@ import {
   ShoppingBag,
   Tag,
   Trophy,
+  Volume2,
+  VolumeX,
   Wrench,
   X,
   Zap,
 } from "lucide-react";
-import type { RideSummary, SimPhase } from "@/lib/simulator/contract";
+import { loadSimMutedPreference } from "@/lib/simulator/audio/pulse-synth";
+import {
+  playUiSfx,
+  setGlobalSimMuted,
+  triggerHaptic,
+} from "@/lib/simulator/audio/ui-sfx";
+import type { PartSlot, RideSummary, SimPhase } from "@/lib/simulator/contract";
 import { getRouteById } from "@/lib/simulator/ride/routes";
 import { getActiveBike, useSimStore } from "@/lib/simulator/store/sim-store";
 import { GarageView } from "./garage/garage-view";
@@ -438,6 +446,10 @@ export function SimulatorRoot() {
   const [pauseOpen, setPauseOpen] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [bikeMenuOpen, setBikeMenuOpen] = useState(false);
+  const [shopSlotFilter, setShopSlotFilter] = useState<PartSlot | null>(null);
+  const [globalMuted, setGlobalMuted] = useState(() =>
+    loadSimMutedPreference(),
+  );
   const bikeMenuRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
 
@@ -447,10 +459,44 @@ export function SimulatorRoot() {
   const viewGroup = isRiding ? "RIDE" : phase;
   const activeTabMeta = PHASE_TABS.find((t) => t.phase === phase);
 
+  const switchStation = (
+    nextPhase: Extract<
+      SimPhase,
+      "GARAGE" | "MAP" | "RUNNER" | "SHOP" | "CRAIGSLIST"
+    >,
+  ) => {
+    if (nextPhase !== phase) {
+      playUiSfx("tab-click");
+      triggerHaptic("tap");
+    }
+    if (nextPhase !== "SHOP") {
+      setShopSlotFilter(null);
+    }
+    setPhase(nextPhase);
+  };
+
+  const handleShopForSlot = (slot: PartSlot) => {
+    playUiSfx("tab-click");
+    triggerHaptic("tap");
+    setShopSlotFilter(slot);
+    setPhase("SHOP");
+  };
+
+  const handleToggleGlobalMute = () => {
+    const next = !globalMuted;
+    setGlobalSimMuted(next);
+    setGlobalMuted(next);
+    if (!next) {
+      playUiSfx("tab-click");
+    }
+    triggerHaptic("tap");
+  };
+
   // Scroll the internal game viewport to top when switching bays
   useEffect(() => {
     viewportRef.current?.scrollTo({ top: 0, behavior: "instant" });
     setBikeMenuOpen(false);
+    setGlobalMuted(loadSimMutedPreference());
   }, [viewGroup]);
 
   // Close bike switcher menu on outside click
@@ -504,6 +550,8 @@ export function SimulatorRoot() {
       const matchedTab = PHASE_TABS.find((t) => t.hotkey === event.key);
       if (matchedTab) {
         event.preventDefault();
+        playUiSfx("tab-click");
+        if (matchedTab.phase !== "SHOP") setShopSlotFilter(null);
         setPhase(matchedTab.phase);
       }
     };
@@ -606,10 +654,12 @@ export function SimulatorRoot() {
             <button
               type="button"
               onClick={() => {
+                playUiSfx("countdown-go");
+                triggerHaptic("tap");
                 setPhase("GARAGE");
                 setShowTitleScreen(false);
               }}
-              className="flex w-full items-center justify-center gap-2.5 rounded-[2px] border-2 border-amber bg-amber px-6 py-4 font-mono text-sm font-bold uppercase tracking-[0.16em] text-[#0D0C0A] transition-colors hover:bg-amber-bright"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-[2px] border-2 border-amber bg-amber px-6 py-4 font-mono text-sm font-bold uppercase tracking-[0.16em] text-[#0D0C0A] transition-colors hover:bg-amber-bright"
             >
               <Play className="h-4 w-4 fill-current" aria-hidden="true" />
               Enter Garage
@@ -618,10 +668,12 @@ export function SimulatorRoot() {
             <button
               type="button"
               onClick={() => {
+                playUiSfx("countdown-go");
+                triggerHaptic("tap");
                 setPhase("RUNNER");
                 setShowTitleScreen(false);
               }}
-              className="flex w-full items-center justify-center gap-2.5 rounded-[2px] border border-cream/30 bg-[#181613] px-6 py-3.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-cream transition-colors hover:border-amber hover:text-amber"
+              className="flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-[2px] border border-cream/30 bg-[#181613] px-6 py-3.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-cream transition-colors hover:border-amber hover:text-amber"
             >
               <Zap className="h-4 w-4 text-amber" aria-hidden="true" />
               Quick Play · Street Runner
@@ -644,17 +696,21 @@ export function SimulatorRoot() {
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#0D0C0A] text-cream">
       {/* Compact Top Game HUD Strip (hidden on mobile while actively driving) */}
       <header
-        className={`flex h-12 shrink-0 items-center justify-between gap-2 border-b border-cream/15 bg-[#141210] px-3 sm:px-4 ${
+        className={`flex min-h-[48px] shrink-0 items-center justify-between gap-2 border-b border-cream/15 bg-[#141210] px-2.5 pt-[env(safe-area-inset-top)] sm:px-4 ${
           hideChrome ? "hidden md:flex" : "flex"
         }`}
       >
         {/* Left: Pause/Exit + Bike Status Telemetry */}
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
           <button
             type="button"
-            onClick={() => setPauseOpen(true)}
+            onClick={() => {
+              playUiSfx("tab-click");
+              triggerHaptic("tap");
+              setPauseOpen(true);
+            }}
             aria-label="Open pause menu"
-            className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-cream/20 bg-[#0D0C0A] px-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-cream transition-colors hover:border-amber hover:text-amber"
+            className="inline-flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-[2px] border border-cream/20 bg-[#0D0C0A] px-2 font-mono text-[11px] font-bold uppercase tracking-wider text-cream transition-colors hover:border-amber hover:text-amber sm:h-8 sm:px-2.5"
           >
             <Pause className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Menu</span>
@@ -759,7 +815,7 @@ export function SimulatorRoot() {
               <div
                 role="listbox"
                 aria-label="Select active moped"
-                className="absolute left-0 top-full z-40 mt-1.5 w-60 rounded-[2px] border border-amber/50 bg-[#141210] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.85)]"
+                className="absolute left-0 top-full z-40 mt-1.5 w-60 max-w-[calc(100vw-2rem)] rounded-[2px] border border-amber/50 bg-[#141210] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.85)]"
               >
                 <div className="px-2 pb-1 pt-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted-dark">
                   Fleet ({save.bikes.length} Bikes)
@@ -774,6 +830,8 @@ export function SimulatorRoot() {
                         role="option"
                         aria-selected={active}
                         onClick={() => {
+                          playUiSfx("bike-switch");
+                          triggerHaptic("tap");
                           selectBike(candidate.id);
                           setBikeMenuOpen(false);
                         }}
@@ -821,10 +879,23 @@ export function SimulatorRoot() {
           </span>
         </div>
 
-        {/* Right: Cash + Rep HUD Counters */}
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Right: Global Mute + Cash + Rep HUD Counters */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={handleToggleGlobalMute}
+            aria-label={globalMuted ? "Unmute game audio" : "Mute game audio"}
+            title={globalMuted ? "Unmute game audio" : "Mute game audio"}
+            className="flex h-8 w-8 items-center justify-center rounded-[2px] border border-cream/15 bg-[#0A0908] text-cream transition-colors hover:border-amber hover:text-amber"
+          >
+            {globalMuted ? (
+              <VolumeX className="h-3.5 w-3.5 text-red-400" aria-hidden="true" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5 text-amber" aria-hidden="true" />
+            )}
+          </button>
           <div
-            className="rounded-[2px] border border-amber/60 bg-[#0A0908] px-2.5 py-1 text-xs font-bold tabular-nums text-amber sm:text-sm"
+            className="rounded-[2px] border border-amber/60 bg-[#0A0908] px-2 py-1 text-xs font-bold tabular-nums text-amber sm:px-2.5 sm:text-sm"
             style={{
               fontFamily: "var(--font-orbitron), Orbitron, monospace",
             }}
@@ -833,7 +904,7 @@ export function SimulatorRoot() {
             ${save.cash}
           </div>
           <div
-            className="rounded-[2px] border border-cyan-500/50 bg-[#0A0908] px-2.5 py-1 text-xs font-bold tabular-nums text-cyan-300 sm:text-sm"
+            className="rounded-[2px] border border-cyan-500/50 bg-[#0A0908] px-2 py-1 text-xs font-bold tabular-nums text-cyan-300 sm:px-2.5 sm:text-sm"
             style={{
               fontFamily: "var(--font-orbitron), Orbitron, monospace",
             }}
@@ -862,7 +933,7 @@ export function SimulatorRoot() {
                   <button
                     key={tabPhase}
                     type="button"
-                    onClick={() => setPhase(tabPhase)}
+                    onClick={() => switchStation(tabPhase)}
                     aria-current={active ? "page" : undefined}
                     className={`flex w-full items-center justify-between rounded-[2px] border px-3 py-2.5 text-left font-mono text-xs font-bold uppercase tracking-wider transition-colors ${
                       active
@@ -935,13 +1006,16 @@ export function SimulatorRoot() {
             {isRiding ? (
               <RideView />
             ) : phase === "GARAGE" ? (
-              <GarageView />
+              <GarageView onShopForSlot={handleShopForSlot} />
             ) : phase === "MAP" ? (
               <RouteMap />
             ) : phase === "RUNNER" ? (
               <RunnerView />
             ) : phase === "SHOP" ? (
-              <PartsCounter />
+              <PartsCounter
+                initialSlotFilter={shopSlotFilter}
+                onClearSlotFilter={() => setShopSlotFilter(null)}
+              />
             ) : (
               <CraigslistMarket />
             )}
@@ -953,7 +1027,7 @@ export function SimulatorRoot() {
       {!hideChrome && (
         <nav
           aria-label="Game modes"
-          className="grid shrink-0 grid-cols-5 border-t border-cream/15 bg-[#141210] md:hidden"
+          className="grid shrink-0 grid-cols-5 border-t border-cream/15 bg-[#141210] pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {PHASE_TABS.map(({ phase: tabPhase, shortLabel, icon: Icon }) => {
             const active = phase === tabPhase;
@@ -961,9 +1035,9 @@ export function SimulatorRoot() {
               <button
                 key={tabPhase}
                 type="button"
-                onClick={() => setPhase(tabPhase)}
+                onClick={() => switchStation(tabPhase)}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-[54px] flex-col items-center justify-center gap-1 border-t-2 px-1 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                className={`flex min-h-[56px] flex-col items-center justify-center gap-1 border-t-2 px-1 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${
                   active
                     ? "border-t-amber bg-[#1F1C16] text-amber"
                     : "border-t-transparent text-ink-muted-dark hover:text-cream"

@@ -573,28 +573,22 @@ export function MopedWorkbench({
   return (
     <section
       aria-label="Interactive moped workbench"
-      className="border-4 border-[#FFD700] bg-zinc-950 shadow-[6px_6px_0px_0px_#FFD700]"
+      className="bg-[#141210]"
     >
       {/* Workbench Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-800 bg-black px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cream/10 bg-[#100E0C] px-3.5 py-2.5">
         <div className="flex items-center gap-2.5">
           <span
-            className="h-3.5 w-3.5 shrink-0 border-2 border-white"
+            className="h-3.5 w-3.5 shrink-0 rounded-[2px] border border-cream/50"
             style={{ backgroundColor: bike.colorHex }}
             aria-hidden="true"
           />
           <div>
-            <h2
-              className="text-base font-bold uppercase tracking-wider text-[#FFD700]"
-              style={{
-                fontFamily: "var(--font-russo-one), 'Russo One', sans-serif",
-              }}
-            >
+            <h2 className="font-display text-lg font-extrabold uppercase leading-tight tracking-wide text-cream">
               {bike.nickname}
             </h2>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
-              {MAKE_LABELS[bike.make]} &bull;{" "}
-              {(bike.odometerM / 1609.34).toFixed(1)} MI ON ODO
+            <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted-dark">
+              {MAKE_LABELS[bike.make]} · {(bike.odometerM / 1609.34).toFixed(1)} MI ODO
             </p>
           </div>
         </div>
@@ -602,40 +596,40 @@ export function MopedWorkbench({
         {/* Observable Status Chips (zero internal fault IDs!) */}
         <div className="flex flex-wrap items-center gap-1.5">
           {bike.tuning.killSwitchOn ? (
-            <span className="inline-flex items-center gap-1 border-2 border-red-500 bg-red-950 px-2 py-0.5 text-[11px] font-black uppercase text-red-200">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-red-500/70 bg-red-950/60 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-red-200">
               <PowerOff className="h-3 w-3" aria-hidden="true" />
-              Kill Switch: OFF (KILLED)
+              Kill: OFF
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 border-2 border-emerald-500/70 bg-emerald-950/60 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-200">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-emerald-500/50 bg-emerald-950/40 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
               <Power className="h-3 w-3" aria-hidden="true" />
-              Kill Switch: RUN
+              Kill: RUN
             </span>
           )}
           {!bike.tuning.hasPremixOil && (
-            <span className="inline-flex items-center gap-1 border-2 border-red-500 bg-red-950 px-2 py-0.5 text-[11px] font-black uppercase text-red-200">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-red-500/70 bg-red-950/60 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-red-200">
               <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-              No Premix Oil
+              No 2T Oil
             </span>
           )}
           {garageFuelDrip && (
-            <span className="inline-flex items-center gap-1 border-2 border-amber-400 bg-amber-950 px-2 py-0.5 text-[11px] font-black uppercase text-amber-200">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber/70 bg-amber/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-amber">
               <Droplets className="h-3 w-3" aria-hidden="true" />
-              Fuel Drip!
+              Fuel Drip
             </span>
           )}
           {bikeVerdict === "acting-up" ? (
-            <span className="inline-flex items-center gap-1 border-2 border-orange-500 bg-red-950/70 px-2 py-0.5 text-[11px] font-black uppercase text-orange-200">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-orange-500/60 bg-orange-950/50 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-orange-200">
               <Wrench className="h-3 w-3" aria-hidden="true" />
-              ACTING UP
+              Acting Up
             </span>
           ) : bikeVerdict === "ran-clean" ? (
-            <span className="inline-flex items-center gap-1 border-2 border-emerald-400 bg-emerald-950 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-200">
-              RAN CLEAN
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-emerald-500/50 bg-emerald-950/40 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
+              Ran Clean
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 border-2 border-amber-400/70 bg-amber-950/40 px-2 py-0.5 text-[11px] font-black uppercase text-amber-200">
-              UNTESTED — TAKE A RIDE
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-cyan-500/40 bg-cyan-950/30 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-cyan-200">
+              Untested
             </span>
           )}
         </div>
@@ -659,13 +653,13 @@ export function MopedWorkbench({
               <path
                 d="M 32 0 L 0 0 0 32"
                 fill="none"
-                stroke="#1E293B"
+                stroke="#242019"
                 strokeWidth="1"
               />
             </pattern>
             <radialGradient id="floor-glow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#FFD700" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#FFD700" stopOpacity="0" />
+              <stop offset="0%" stopColor="#E09F1F" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#E09F1F" stopOpacity="0" />
             </radialGradient>
             <linearGradient id="chrome-pipe" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#F4F4F5" />
@@ -1234,31 +1228,42 @@ export function MopedWorkbench({
         })}
       </div>
 
-      {/* Quick Accessible Hotspot Strip (great for mobile & keyboard users) */}
-      <div className="border-t-2 border-zinc-800 bg-black px-3 py-2.5">
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+      {/* Quick Accessible Hotspot Strip (scrollable touch pills on mobile, wrapped on desktop) */}
+      <div className="border-t border-cream/10 bg-[#0D0C0A] px-3 py-2.5">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted-dark">
           <span>
-            Active Tool:{" "}
-            <strong className="text-[#FFD700]">
+            Tool:{" "}
+            <strong className="text-amber">
               {activeToolSpec?.name ?? selectedTool}
             </strong>
           </span>
-          <span>Click any glowing gold pin or tap a part below</span>
+          <span className="hidden sm:inline">
+            Tap a glowing pin or choose a component
+          </span>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {hotspots.map((spot) => {
             const isValid = validHotspots.has(spot.id);
+            const isLast = lastHotspot === spot.id;
             return (
               <button
                 key={spot.id}
                 type="button"
                 onClick={() => onHotspotClick(spot.id)}
-                className={`min-h-[38px] border-2 px-2.5 py-1.5 text-xs font-black uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700] sm:min-h-0 sm:px-2 sm:py-1 sm:text-[11px] ${
-                  isValid
-                    ? "border-[#FFD700] bg-[#FFD700]/15 text-[#FFD700] hover:bg-[#FFD700] hover:text-black"
-                    : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-white"
+                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide transition-colors sm:min-h-0 sm:px-2 sm:py-1 sm:text-[10px] ${
+                  isLast
+                    ? "border-cyan-400 bg-cyan-950/60 text-cyan-200"
+                    : isValid
+                      ? "border-amber/70 bg-amber/15 text-amber hover:bg-amber hover:text-[#0D0C0A]"
+                      : "border-cream/10 bg-[#141210] text-ink-muted-dark hover:border-cream/30 hover:text-cream"
                 }`}
               >
+                {isValid && (
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${isLast ? "bg-cyan-400" : "bg-amber"}`}
+                  />
+                )}
                 {spot.short}
               </button>
             );

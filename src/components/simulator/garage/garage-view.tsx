@@ -34,6 +34,7 @@ import {
   PulseSynth,
   loadSimMutedPreference,
 } from "@/lib/simulator/audio/pulse-synth";
+import { playUiSfx, triggerHaptic } from "@/lib/simulator/audio/ui-sfx";
 import type {
   HotspotId,
   PartSlot,
@@ -98,7 +99,11 @@ function severityStyles(severity: ToolReading["severity"]): string {
   return "border-emerald-500/60 bg-emerald-950/30 text-emerald-100";
 }
 
-export function GarageView() {
+export interface GarageViewProps {
+  onShopForSlot?: (slot: PartSlot) => void;
+}
+
+export function GarageView({ onShopForSlot }: GarageViewProps) {
   const store = useSimStore();
   const {
     save,
@@ -281,11 +286,31 @@ export function GarageView() {
   const handleToggleKillSwitch = () => {
     toggleKillSwitch();
     ensureSynth().playGarage("switch-flip");
+    triggerHaptic("tap");
+  };
+
+  const handleAddPremixOil = () => {
+    addPremixOil();
+    ensureSynth().playGarage("oil-pour");
+    triggerHaptic("success");
+  };
+
+  const handleCleanAirFilter = () => {
+    cleanAirFilter();
+    ensureSynth().playGarage("clean-scrub");
+    triggerHaptic("tap");
+  };
+
+  const handleCleanCarburetor = () => {
+    cleanCarburetor();
+    ensureSynth().playGarage("clean-scrub");
+    triggerHaptic("tap");
   };
 
   const handleInstallPart = (partId: string) => {
     if (!installPart(partId)) return;
     ensureSynth().playGarage("install");
+    triggerHaptic("success");
   };
 
   const handleHotspotClick = (hotspot: HotspotId) => {
@@ -293,7 +318,11 @@ export function GarageView() {
     const reading = runToolOnHotspot(hotspot);
     if (!reading) return;
     const spec = getToolById(reading.tool);
-    if (!spec?.validHotspots.includes(hotspot)) return;
+    if (!spec?.validHotspots.includes(hotspot)) {
+      synth.playUi("error-buzz");
+      return;
+    }
+    triggerHaptic("tap");
     if (reading.tool === "plug-chop") {
       synth.playGarage("plug-pull");
     } else if (reading.tool === "carb-spray") {
@@ -302,6 +331,8 @@ export function GarageView() {
       synth.playGarage("compression-kick");
     } else if (reading.tool === "spark-tester") {
       synth.playGarage("spark-snap", { sparkQuality: reading.sparkQuality });
+    } else {
+      synth.playUi("tab-click");
     }
   };
 
@@ -514,7 +545,7 @@ export function GarageView() {
                 {!bike.tuning.hasPremixOil && (
                   <button
                     type="button"
-                    onClick={addPremixOil}
+                    onClick={handleAddPremixOil}
                     className="rounded-[2px] border border-red-500/70 bg-red-950/60 px-2 py-1 font-mono text-[10px] font-bold uppercase text-red-200 hover:bg-red-900"
                   >
                     No Oil → Add 2T
@@ -753,7 +784,11 @@ export function GarageView() {
                     key={tool.id}
                     type="button"
                     disabled={locked}
-                    onClick={() => selectTool(tool.id)}
+                    onClick={() => {
+                      playUiSfx("tab-click");
+                      triggerHaptic("tap");
+                      selectTool(tool.id);
+                    }}
                     aria-pressed={isSelected}
                     title={
                       locked
@@ -1104,7 +1139,11 @@ export function GarageView() {
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setInspectorTab(tab.id)}
+                    onClick={() => {
+                      playUiSfx("tab-click");
+                      triggerHaptic("tap");
+                      setInspectorTab(tab.id);
+                    }}
                     className={`flex items-center justify-center gap-1.5 border-b-2 px-2 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
                       active
                         ? "border-b-amber bg-[#1A1713] text-amber"
@@ -1193,7 +1232,11 @@ export function GarageView() {
                       })}
                       <button
                         type="button"
-                        onClick={() => setPhase("SHOP")}
+                        onClick={() =>
+                          onShopForSlot
+                            ? onShopForSlot("main-jet")
+                            : setPhase("SHOP")
+                        }
                         className="ml-auto rounded-[2px] border border-dashed border-cyan-500/60 bg-cyan-950/30 px-2 py-1 font-mono text-[10px] font-bold uppercase text-cyan-300 hover:border-cyan-300 hover:bg-cyan-950/60"
                       >
                         + Buy Jets
@@ -1312,8 +1355,8 @@ export function GarageView() {
 
                     <button
                       type="button"
-                      onClick={addPremixOil}
-                      className={`flex items-center justify-between gap-1 rounded-[2px] border px-2.5 py-2 text-left font-mono text-[11px] font-bold uppercase transition-colors ${
+                      onClick={handleAddPremixOil}
+                      className={`flex min-h-[42px] items-center justify-between gap-1 rounded-[2px] border px-2.5 py-2 text-left font-mono text-[11px] font-bold uppercase transition-colors sm:min-h-0 ${
                         bike.tuning.hasPremixOil
                           ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-200 hover:border-emerald-400"
                           : "border-red-500/80 bg-red-950/60 text-red-200 hover:bg-red-900/70"
@@ -1330,8 +1373,8 @@ export function GarageView() {
 
                     <button
                       type="button"
-                      onClick={cleanAirFilter}
-                      className="flex items-center justify-center gap-1.5 rounded-[2px] border border-cream/15 bg-[#0A0908] px-2.5 py-2 font-mono text-[11px] font-bold uppercase text-cream/90 transition-colors hover:border-amber hover:text-amber"
+                      onClick={handleCleanAirFilter}
+                      className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-[2px] border border-cream/15 bg-[#0A0908] px-2.5 py-2 font-mono text-[11px] font-bold uppercase text-cream/90 transition-colors hover:border-amber hover:text-amber sm:min-h-0"
                     >
                       <Sparkles className="h-3.5 w-3.5 text-amber" aria-hidden="true" />
                       Clean Filter
@@ -1339,8 +1382,8 @@ export function GarageView() {
 
                     <button
                       type="button"
-                      onClick={cleanCarburetor}
-                      className="flex items-center justify-center gap-1.5 rounded-[2px] border border-cream/15 bg-[#0A0908] px-2.5 py-2 font-mono text-[11px] font-bold uppercase text-cream/90 transition-colors hover:border-amber hover:text-amber"
+                      onClick={handleCleanCarburetor}
+                      className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-[2px] border border-cream/15 bg-[#0A0908] px-2.5 py-2 font-mono text-[11px] font-bold uppercase text-cream/90 transition-colors hover:border-amber hover:text-amber sm:min-h-0"
                     >
                       <Wrench className="h-3.5 w-3.5 text-amber" aria-hidden="true" />
                       Clean Carb
@@ -1415,19 +1458,30 @@ export function GarageView() {
                             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted-dark">
                               {label}
                             </span>
-                            {installedPart?.visualTag && (
-                              <span
-                                className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
-                                  installedPart.visualTag === "race"
-                                    ? "bg-amber text-[#0D0C0A]"
-                                    : installedPart.visualTag === "performance"
-                                      ? "bg-cyan-400 text-[#0D0C0A]"
-                                      : "bg-cream/10 text-ink-muted-dark"
-                                }`}
-                              >
-                                {installedPart.visualTag}
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1.5">
+                              {installedPart?.visualTag && (
+                                <span
+                                  className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                                    installedPart.visualTag === "race"
+                                      ? "bg-amber text-[#0D0C0A]"
+                                      : installedPart.visualTag === "performance"
+                                        ? "bg-cyan-400 text-[#0D0C0A]"
+                                        : "bg-cream/10 text-ink-muted-dark"
+                                  }`}
+                                >
+                                  {installedPart.visualTag}
+                                </span>
+                              )}
+                              {onShopForSlot && (
+                                <button
+                                  type="button"
+                                  onClick={() => onShopForSlot(slot)}
+                                  className="rounded-[2px] border border-cream/15 bg-[#141210] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-amber/90 transition-colors hover:border-amber hover:bg-amber hover:text-[#0D0C0A]"
+                                >
+                                  Shop →
+                                </button>
+                              )}
+                            </div>
                           </div>
                           <p className="mt-0.5 text-xs font-semibold text-cream">
                             {installedPart?.name ??

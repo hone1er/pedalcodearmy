@@ -27,6 +27,7 @@ import {
   PulseSynth,
   loadSimMutedPreference,
 } from "@/lib/simulator/audio/pulse-synth";
+import { triggerHaptic } from "@/lib/simulator/audio/ui-sfx";
 import type {
   RideInput,
   RideTelemetrySnapshot,
@@ -298,10 +299,15 @@ export function RideView() {
       synth.playEvent(ev);
       if (ev.type === "pothole-bump") {
         renderer.triggerShake(7.5);
+        triggerHaptic("impact");
       } else if (ev.type === "seize-start") {
         renderer.triggerShake(11);
+        triggerHaptic("warning");
       } else if (ev.type === "seize-crash") {
         renderer.triggerShake(16);
+        triggerHaptic("warning");
+      } else if (ev.type === "lane-swerve" || ev.type === "kickstart") {
+        triggerHaptic("tap");
       }
     });
 
@@ -715,7 +721,7 @@ export function RideView() {
   return (
     <div
       onPointerDown={unlockAudio}
-      className="flex h-full w-full min-w-0 flex-col gap-1.5 select-none p-1.5 md:gap-2 md:p-0"
+      className="flex h-full w-full min-w-0 flex-col gap-1.5 select-none p-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] md:gap-2 md:p-0"
     >
       {/* Mobile Compact Top Telemetry Strip */}
       <div className="flex shrink-0 items-center justify-between gap-1.5 rounded-[2px] border border-cream/15 bg-[#141210] px-2 py-1.5 text-cream md:hidden">

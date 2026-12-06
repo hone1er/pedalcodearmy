@@ -20,6 +20,11 @@ import {
   Trophy,
   Zap,
 } from "lucide-react";
+import {
+  playGarageSfx,
+  playUiSfx,
+  triggerHaptic,
+} from "@/lib/simulator/audio/ui-sfx";
 import type { RouteMedal, RouteSpec } from "@/lib/simulator/contract";
 import { ROUTE_PAR_SEC, ROUTES } from "@/lib/simulator/ride/routes";
 import { getActiveBike, useSimStore } from "@/lib/simulator/store/sim-store";
@@ -319,8 +324,12 @@ export function RouteMap() {
             {bike.tuning.killSwitchOn && (
               <button
                 type="button"
-                onClick={toggleKillSwitch}
-                className="inline-flex items-center gap-1.5 rounded-[2px] border border-amber bg-amber px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright"
+                onClick={() => {
+                  toggleKillSwitch();
+                  playGarageSfx("switch-flip");
+                  triggerHaptic("tap");
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[2px] border border-amber bg-amber px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright sm:min-h-0"
               >
                 <Power className="h-3.5 w-3.5" aria-hidden="true" />
                 Flip Kill Switch → RUN
@@ -329,8 +338,12 @@ export function RouteMap() {
             {!bike.tuning.hasPremixOil && (
               <button
                 type="button"
-                onClick={addPremixOil}
-                className="inline-flex items-center gap-1.5 rounded-[2px] border border-amber bg-amber px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright"
+                onClick={() => {
+                  addPremixOil();
+                  playGarageSfx("oil-pour");
+                  triggerHaptic("success");
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[2px] border border-amber bg-amber px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright sm:min-h-0"
               >
                 <Droplets className="h-3.5 w-3.5" aria-hidden="true" />
                 Add 2T Premix Oil
@@ -595,8 +608,12 @@ export function RouteMap() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => startRide(route.id)}
-                    className="flex w-full items-center justify-center gap-2 rounded-[2px] border-2 border-amber bg-amber py-2.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-[#0D0C0A] transition-colors hover:bg-amber-bright"
+                    onClick={() => {
+                      playUiSfx("countdown-go");
+                      triggerHaptic("tap");
+                      startRide(route.id);
+                    }}
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[2px] border-2 border-amber bg-amber py-2.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-[#0D0C0A] transition-colors hover:bg-amber-bright"
                   >
                     Kickstart &amp; Ride
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />

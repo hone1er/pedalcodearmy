@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, Lock, MapPin, Tag, Wrench } from "lucide-react";
+import { playUiSfx, triggerHaptic } from "@/lib/simulator/audio/ui-sfx";
 import type { SimBikeMake } from "@/lib/simulator/contract";
 import { CRAIGSLIST_LISTINGS } from "@/lib/simulator/economy/catalog";
 import { useSimStore } from "@/lib/simulator/store/sim-store";
@@ -51,9 +52,14 @@ export function CraigslistMarket() {
             sfbay.craigslist.org &gt; east bay &gt; motorcycles/scooters &gt; by
             owner
           </p>
-          <span className="rounded-[2px] border border-amber/40 bg-amber/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-amber">
-            CASH ONLY · NO LOWBALLERS
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-[2px] border border-cream/15 bg-[#0A0908] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-cream/85">
+              Fleet: {save.bikes.length}/{CRAIGSLIST_LISTINGS.length + 1} Bikes
+            </span>
+            <span className="rounded-[2px] border border-amber/40 bg-amber/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-amber">
+              CASH ONLY
+            </span>
+          </div>
         </div>
 
         <div className="mt-4">
@@ -194,17 +200,19 @@ export function CraigslistMarket() {
                     <button
                       type="button"
                       onClick={() => {
+                        playUiSfx("bike-switch");
+                        triggerHaptic("tap");
                         selectBike(ownedBike.id);
                         setPhase("GARAGE");
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-500/60 bg-emerald-950/50 px-3.5 py-2 font-mono text-xs font-bold uppercase text-emerald-200 transition-colors hover:bg-emerald-400 hover:text-[#0D0C0A]"
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[2px] border border-emerald-500/60 bg-emerald-950/50 px-3.5 py-2 font-mono text-xs font-bold uppercase text-emerald-200 transition-colors hover:bg-emerald-400 hover:text-[#0D0C0A] sm:min-h-0"
                     >
                       <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                       Wrench on Bike
                     </button>
                   </div>
                 ) : repLocked ? (
-                  <div className="flex items-center justify-center gap-2 rounded-[2px] border border-cream/10 bg-[#0A0908] py-2.5 font-mono text-[11px] font-bold uppercase text-ink-muted-dark">
+                  <div className="flex min-h-[42px] items-center justify-center gap-2 rounded-[2px] border border-cream/10 bg-[#0A0908] py-2.5 font-mono text-[11px] font-bold uppercase text-ink-muted-dark">
                     <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                     Seller Requires {listing.repRequired}+ Street Rep
                   </div>
@@ -212,8 +220,15 @@ export function CraigslistMarket() {
                   <button
                     type="button"
                     disabled={!canAfford}
-                    onClick={() => buyCraigslistBike(listing.id)}
-                    className="w-full rounded-[2px] border-2 border-amber bg-amber py-2.5 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#0D0C0A] transition-colors hover:bg-amber-bright disabled:cursor-not-allowed disabled:border-cream/10 disabled:bg-[#0A0908] disabled:text-ink-muted-dark/50"
+                    onClick={() => {
+                      if (buyCraigslistBike(listing.id)) {
+                        playUiSfx("buy-register");
+                        triggerHaptic("success");
+                      } else {
+                        playUiSfx("error-buzz");
+                      }
+                    }}
+                    className="min-h-[44px] w-full rounded-[2px] border-2 border-amber bg-amber py-2.5 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#0D0C0A] transition-colors hover:bg-amber-bright disabled:cursor-not-allowed disabled:border-cream/10 disabled:bg-[#0A0908] disabled:text-ink-muted-dark/50"
                   >
                     {canAfford
                       ? `Meet Seller & Buy ($${listing.price})`

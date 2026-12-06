@@ -25,6 +25,7 @@ import {
   PulseSynth,
   loadSimMutedPreference,
 } from "@/lib/simulator/audio/pulse-synth";
+import { triggerHaptic } from "@/lib/simulator/audio/ui-sfx";
 import type { RunnerRunSummary, SimBikeMake } from "@/lib/simulator/contract";
 import { computeBuildStats } from "@/lib/simulator/economy/build-stats";
 import { getPartById } from "@/lib/simulator/economy/catalog";
@@ -214,22 +215,26 @@ export function RunnerView() {
 
     countdownActiveRef.current = true;
     setCountdownStage(3);
-    synthRef.current?.playArcade("lane-shift");
+    synthRef.current?.playUi("countdown-tick");
+    triggerHaptic("tap");
 
     const t2 = window.setTimeout(() => {
       setCountdownStage(2);
-      synthRef.current?.playArcade("lane-shift");
+      synthRef.current?.playUi("countdown-tick");
+      triggerHaptic("tap");
     }, 550);
 
     const t1 = window.setTimeout(() => {
       setCountdownStage(1);
-      synthRef.current?.playArcade("lane-shift");
+      synthRef.current?.playUi("countdown-tick");
+      triggerHaptic("tap");
     }, 1100);
 
     const tGo = window.setTimeout(() => {
       countdownActiveRef.current = false;
       setCountdownStage("GO");
-      synthRef.current?.playArcade("zone-change");
+      synthRef.current?.playUi("countdown-go");
+      triggerHaptic("success");
     }, 1650);
 
     const tClear = window.setTimeout(() => {
@@ -419,6 +424,7 @@ export function RunnerView() {
                 case "wheelie-clear":
                   synthRef.current?.playArcade("wheelie-clear");
                   renderer.spawnBurstAtPlayer(state, "#E09F1F", 10);
+                  triggerHaptic("tap");
                   break;
                 case "close-call":
                   synthRef.current?.playArcade("close-call");
@@ -432,10 +438,12 @@ export function RunnerView() {
                 case "shop-arch":
                   synthRef.current?.playArcade("shop-arch", { shop: ev.shop });
                   renderer.spawnBurstAtPlayer(state, "#4ADE80", 14);
+                  triggerHaptic("success");
                   break;
                 case "hit":
                   synthRef.current?.playArcade("hit");
                   renderer.spawnBurstAtPlayer(state, "#EF4444", 14);
+                  triggerHaptic("impact");
                   break;
                 case "car-horn":
                   synthRef.current?.playArcade("car-horn");
@@ -477,7 +485,8 @@ export function RunnerView() {
             ) {
               announcedNewRecordRef.current = true;
               setNewRecordBanner(true);
-              synthRef.current?.playArcade("zone-change");
+              synthRef.current?.playUi("new-record");
+              triggerHaptic("success");
             }
           }
         }
@@ -632,7 +641,7 @@ export function RunnerView() {
       runStartBestRef.current > 0 && hud.distanceM > runStartBestRef.current;
 
     return (
-      <div className="flex h-full w-full min-w-0 flex-col gap-1.5 select-none p-1.5 md:gap-2 md:p-0">
+      <div className="flex h-full w-full min-w-0 flex-col gap-1.5 select-none p-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] md:gap-2 md:p-0">
         {/* Mobile Compact Arcade HUD Strip */}
         <div className="flex shrink-0 items-center justify-between gap-1.5 rounded-[2px] border border-cream/15 bg-[#141210] px-2 py-1.5 md:hidden">
           <div className="flex min-w-0 items-center gap-2">
