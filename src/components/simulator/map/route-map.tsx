@@ -548,7 +548,7 @@ export function RouteMap() {
                   {route.timeOfDay === "night" && (
                     <span className="inline-flex items-center gap-1 rounded-[2px] border border-cyan-500/40 bg-cyan-950/40 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-cyan-300">
                       <Moon className="h-3 w-3" aria-hidden="true" />
-                      Night Tunnel
+                      {route.id === "midnight-tunnel" ? "Night Tunnel" : "Night Run"}
                     </span>
                   )}
                 </div>

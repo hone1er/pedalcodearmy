@@ -125,8 +125,10 @@ const MAKE_BASE: Record<
 
 const PIPE_BAND: Record<string, { kick: number; width: number; bog: number }> = {
   "pipe-stock-maxi": { kick: 0.08, width: 1500, bog: 0 },
+  "pipe-biturbo": { kick: 0.24, width: 1450, bog: 0.02 },
   "pipe-tecno-boss": { kick: 0.34, width: 1400, bog: 0.04 },
   "pipe-proma-circuit": { kick: 0.62, width: 1250, bog: 0.2 },
+  "pipe-mlm-sidebleed": { kick: 0.72, width: 1200, bog: 0.24 },
 };
 
 export function buildBikeProfile(bike: OwnedBike): BikeProfile {
@@ -152,26 +154,35 @@ export function buildBikeProfile(bike: OwnedBike): BikeProfile {
     if (p.sparkBonus) sparkBonus += p.sparkBonus;
     if (p.compressionBonus) compressionBonus += p.compressionBonus;
     if ((p.slot === "clutch" || p.slot === "belt") && p.clutchGrip) clutchGrip *= p.clutchGrip;
-    if (p.slot === "carburetor" && p.fuelFlowRate) fuelSupply *= p.fuelFlowRate;
+    if ((p.slot === "carburetor" || p.slot === "fuel-filter") && p.fuelFlowRate) fuelSupply *= p.fuelFlowRate;
     if (p.slot === "exhaust" && p.powerbandRpm) powerbandRpm = p.powerbandRpm;
   }
 
   // Kits shift the band upward a touch.
   const cylId = bike.parts.cylinder;
   if (cylId === "cyl-airsal-65") powerbandRpm += 300;
+  if (cylId === "cyl-polini-64") powerbandRpm += 400;
   if (cylId === "cyl-treat-70") powerbandRpm += 500;
+  if (cylId === "cyl-gilardoni-74") powerbandRpm += 650;
 
   const band = PIPE_BAND[bike.parts.exhaust] ?? PIPE_BAND["pipe-stock-maxi"]!;
   const exhaust = getPartById(bike.parts.exhaust);
   const cylinder = getPartById(bike.parts.cylinder);
   const airFilter = getPartById(bike.parts["air-filter"]);
   const kitted = cylId !== "cyl-stock-50";
+  const plugId = bike.parts["spark-plug"];
+  const clutchEngageRpm =
+    bike.parts.clutch === "clutch-3shoe-race"
+      ? 4300
+      : bike.parts.clutch === "clutch-blue-springs"
+        ? 3950
+        : 3600;
 
   return {
     make: bike.make,
     idleRpm: base.idle,
     maxRpm,
-    clutchEngageRpm: bike.parts.clutch === "clutch-3shoe-race" ? 4300 : 3600,
+    clutchEngageRpm,
     peakTorqueNm: base.torque * torqueMult,
     powerbandRpm,
     powerbandKick: band.kick,
@@ -187,7 +198,12 @@ export function buildBikeProfile(bike: OwnedBike): BikeProfile {
     massKg: base.mass + 75, // + rider
     cdA: base.cdA,
     crr: 0.015,
-    plugFoulRateMult: bike.parts["spark-plug"] === "plug-ngk-b7hs" && !kitted ? 1.6 : 1,
+    plugFoulRateMult:
+      !kitted && plugId === "plug-ngk-b8hs"
+        ? 1.9
+        : !kitted && plugId === "plug-ngk-b7hs"
+          ? 1.6
+          : 1,
     exhaustVisual: exhaust?.visualTag ?? "stock",
     cylinderVisual: cylinder?.visualTag ?? "stock",
     airFilterVisual: airFilter?.visualTag ?? "stock",

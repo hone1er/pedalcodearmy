@@ -37,7 +37,8 @@ const BAY_NEIGHBORHOODS = [
   "berkeley / ashby",
   "alameda / west end",
   "emeryville / san pablo",
-  "san leandro / east 14th",
+  "oakland / fruitvale",
+  "el cerrito / del norte",
 ];
 
 export function CraigslistMarket() {
@@ -78,11 +79,7 @@ export function CraigslistMarket() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {CRAIGSLIST_LISTINGS.map((listing, idx) => {
           const ownedBike = save.bikes.find(
-            (b) =>
-              b.id === listing.id ||
-              b.id === `bike-${listing.id}` ||
-              (b.make === listing.make &&
-                b.colorHex.toLowerCase() === listing.colorHex.toLowerCase()),
+            (b) => b.id === listing.id || b.id === `bike-${listing.id}`,
           );
           const repLocked = save.rep < listing.repRequired;
           const repPct =

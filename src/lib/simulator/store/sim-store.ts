@@ -147,11 +147,29 @@ export type BadgeId = keyof typeof BADGES;
 /** Hardware the Craigslist seller already bolted on. */
 const LISTING_HARDWARE: Record<string, Partial<OwnedBike["parts"]>> = {
   "cl-derbi-variant": { exhaust: "pipe-tecno-boss" },
+  "cl-puch-magnum": {
+    cylinder: "cyl-airsal-65",
+    exhaust: "pipe-biturbo",
+    "air-filter": "filter-mesh-pod",
+  },
+  "cl-hobbit-pa50ii": {
+    carburetor: "carb-dellorto-15",
+    exhaust: "pipe-proma-circuit",
+    belt: "belt-kevlar-variator",
+  },
+  "cl-tomos-sprint": {
+    cylinder: "cyl-polini-64",
+    carburetor: "carb-dellorto-15",
+    ignition: "ign-hpi-cdi",
+  },
 };
 const LISTING_NICKNAMES: Record<string, string> = {
   "cl-honda-hobbit": "Grandpa's Red Hobbit",
   "cl-derbi-variant": "Blue Derbi 'FAST'",
   "cl-tomos-a35": "Barn-Find Tomos",
+  "cl-puch-magnum": "Black & Gold Cafe Maxi",
+  "cl-hobbit-pa50ii": "Yellow PA50II Ripper",
+  "cl-tomos-sprint": "Oxblood Polini Tomos",
 };
 
 // ── HELPERS ────────────────────────────────────────────────────────────────

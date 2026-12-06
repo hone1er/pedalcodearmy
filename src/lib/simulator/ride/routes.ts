@@ -47,6 +47,47 @@ export const ROUTES: RouteSpec[] = [
     ],
   },
   {
+    id: "alameda-shoreline",
+    name: "Alameda Shoreline Sprint",
+    subtitle: "Alameda Island • golden hour",
+    lengthM: 2100,
+    rewardCash: 85,
+    rewardRep: 30,
+    repRequired: 15,
+    difficulty: "tricky",
+    timeOfDay: "golden",
+    description:
+      "Pop over the Park Street Bridge onto the flat island grid. Fast shoreline straights, bumpy causeway joints, and stoplight tests along the bay.",
+    segments: [
+      { startM: 0, endM: 350, gradePct: 3.5, potholeDensity: 0.2, landmark: "Park Street Bridge" },
+      { startM: 350, endM: 700, gradePct: -3.5, potholeDensity: 0.25, hasStoplight: true, landmark: "Park St & Encinal" },
+      { startM: 700, endM: 1200, gradePct: 0, potholeDensity: 0.35, landmark: "Shoreline Dr Flats" },
+      { startM: 1200, endM: 1600, gradePct: 0.5, potholeDensity: 0.45, hasStoplight: true, landmark: "Webster St Tube" },
+      { startM: 1600, endM: 2100, gradePct: 0, potholeDensity: 0.15, landmark: "USS Hornet Pier" },
+    ],
+  },
+  {
+    id: "san-pablo-taco",
+    name: "San Pablo Late-Night Taco Run",
+    subtitle: "Emeryville → El Cerrito • night",
+    lengthM: 1900,
+    rewardCash: 95,
+    rewardRep: 35,
+    repRequired: 20,
+    difficulty: "tricky",
+    hasCoffeeCup: true,
+    timeOfDay: "night",
+    description:
+      "Three stoplights, beat-up East Bay asphalt, and a hot late-night takeout cup strapped to the rack. Hold a clean idle at the reds and dodge the craters.",
+    segments: [
+      { startM: 0, endM: 320, gradePct: 0.5, potholeDensity: 0.35, landmark: "Emeryville Market" },
+      { startM: 320, endM: 680, gradePct: 1, potholeDensity: 0.45, hasStoplight: true, landmark: "San Pablo & 40th" },
+      { startM: 680, endM: 1080, gradePct: 0, potholeDensity: 0.4, hasStoplight: true, landmark: "San Pablo & University" },
+      { startM: 1080, endM: 1500, gradePct: 1.5, potholeDensity: 0.45, hasStoplight: true, landmark: "Solano Ave Crossing" },
+      { startM: 1500, endM: 1900, gradePct: 0, potholeDensity: 0.25, landmark: "El Cerrito Taco Truck" },
+    ],
+  },
+  {
     id: "grizzly-peak-climb",
     name: "Grizzly Peak Climb",
     subtitle: "Berkeley Hills • sunset",
@@ -65,6 +106,27 @@ export const ROUTES: RouteSpec[] = [
       { startM: 950, endM: 1250, gradePct: 12, potholeDensity: 0.35, landmark: "The Wall" },
       { startM: 1250, endM: 1550, gradePct: 8, potholeDensity: 0.25, landmark: "Steam Trains" },
       { startM: 1550, endM: 1800, gradePct: 6, potholeDensity: 0.15, landmark: "Grizzly Peak Overlook" },
+    ],
+  },
+  {
+    id: "skyline-ridge",
+    name: "Skyline Blvd Ridge Run",
+    subtitle: "Oakland Hills • sunset",
+    lengthM: 2300,
+    rewardCash: 135,
+    rewardRep: 50,
+    repRequired: 35,
+    difficulty: "spicy",
+    timeOfDay: "sunset",
+    description:
+      "Redwoods, coastal fog, and punishing rollers along the Oakland crest. Steep pitches expose slipping clutches and lean jets; descents reward a brave tuck.",
+    segments: [
+      { startM: 0, endM: 350, gradePct: 4.5, potholeDensity: 0.2, landmark: "Joaquin Miller Park" },
+      { startM: 350, endM: 750, gradePct: 9.5, potholeDensity: 0.25, landmark: "Redwood Regional" },
+      { startM: 750, endM: 1150, gradePct: -4, potholeDensity: 0.2, landmark: "Pinehurst Descent" },
+      { startM: 1150, endM: 1550, gradePct: 10.5, potholeDensity: 0.3, landmark: "Chabot Space Center" },
+      { startM: 1550, endM: 1950, gradePct: -3, potholeDensity: 0.2, landmark: "Snake Rd Overlook" },
+      { startM: 1950, endM: 2300, gradePct: 5, potholeDensity: 0.15, landmark: "Sibley Volcanic Ridge" },
     ],
   },
   {
@@ -101,7 +163,10 @@ export function segmentAt(route: RouteSpec, distanceM: number): RouteSegment | u
 export const ROUTE_PAR_SEC: Record<RouteId, number> = {
   "telegraph-coffee": 155,
   "lake-merritt-cruise": 165,
+  "alameda-shoreline": 150,
+  "san-pablo-taco": 155,
   "grizzly-peak-climb": 160,
+  "skyline-ridge": 165,
   "midnight-tunnel": 135,
 };
 

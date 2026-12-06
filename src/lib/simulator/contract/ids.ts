@@ -70,7 +70,10 @@ export type FaultId =
 export type RouteId =
   | "telegraph-coffee"
   | "lake-merritt-cruise"
+  | "alameda-shoreline"
+  | "san-pablo-taco"
   | "grizzly-peak-climb"
+  | "skyline-ridge"
   | "midnight-tunnel";
 
 export type PlugColor =

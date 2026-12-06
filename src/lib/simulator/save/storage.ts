@@ -37,7 +37,10 @@ const plugColorSchema = z.enum([
 const routeIdSchema = z.enum([
   "telegraph-coffee",
   "lake-merritt-cruise",
+  "alameda-shoreline",
+  "san-pablo-taco",
   "grizzly-peak-climb",
+  "skyline-ridge",
   "midnight-tunnel",
 ]);
 const upgradeIdSchema = z.enum(["gauge-tach", "gauge-cht", "tool-stethoscope"]);
