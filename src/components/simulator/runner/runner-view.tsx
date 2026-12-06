@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowDown,
@@ -26,6 +26,7 @@ import {
   loadSimMutedPreference,
 } from "@/lib/simulator/audio/pulse-synth";
 import type { RunnerRunSummary, SimBikeMake } from "@/lib/simulator/contract";
+import { computeBuildStats } from "@/lib/simulator/economy/build-stats";
 import { getPartById } from "@/lib/simulator/economy/catalog";
 import { RunnerRenderer } from "@/lib/simulator/runner/runner-renderer";
 import {
@@ -52,6 +53,8 @@ const MAKE_NAMES: Record<SimBikeMake, string> = {
 
 const STEP_SEC = 1 / 60;
 
+type CountdownStage = 3 | 2 | 1 | "GO" | null;
+
 function endReasonMeta(reason: RunnerRunSummary["endReason"]): {
   title: string;
   subtitle: string;
@@ -60,27 +63,30 @@ function endReasonMeta(reason: RunnerRunSummary["endReason"]): {
   switch (reason) {
     case "seized":
       return {
-        title: "PISTON SEIZED IN TRAFFIC!",
-        subtitle: "Your top end cooked and locked the rear wheel. Pull the plug and check jetting/premix in the Garage!",
-        bannerClass: "bg-red-600 text-white border-red-400",
+        title: "PISTON SEIZED IN TRAFFIC",
+        subtitle:
+          "Your top end cooked and locked the rear wheel. Pull the plug and check jetting/premix in the Garage.",
+        bannerClass: "border-red-500 bg-red-600 text-white",
       };
     case "stalled":
       return {
-        title: "STALLED OUT ON THE STREET",
-        subtitle: "Your bike refused to keep running. Roll it back onto the workbench and diagnose the symptom.",
-        bannerClass: "bg-orange-500 text-black border-orange-300",
+        title: "STALLED OUT ON THE AVENUE",
+        subtitle:
+          "Your bike refused to keep running. Roll it back onto the workbench and diagnose the symptom.",
+        bannerClass: "border-orange-500 bg-orange-500 text-[#0D0C0A]",
       };
     case "crashed":
       return {
-        title: "OAKLAND WIPEOUT!",
-        subtitle: "Out of hearts — dust off your jacket, pocket your street cash, and send it again.",
-        bannerClass: "bg-[#FFD700] text-black border-[#FFD700]",
+        title: "OAKLAND WIPEOUT",
+        subtitle:
+          "Out of hearts — dust off your jacket, pocket your street cash, and send it again.",
+        bannerClass: "border-amber bg-amber text-[#0D0C0A]",
       };
     default:
       return {
         title: "RUN ENDED",
         subtitle: "Pulled off the avenue with your earnings intact.",
-        bannerClass: "bg-zinc-200 text-black border-zinc-300",
+        bannerClass: "border-cream/30 bg-[#1B1916] text-cream",
       };
   }
 }
@@ -97,8 +103,11 @@ export function RunnerView() {
   } = useSimStore();
 
   const bike = getActiveBike(save);
+  const buildStats = useMemo(() => computeBuildStats(bike), [bike]);
 
   const [mode, setMode] = useState<"lobby" | "playing">("lobby");
+  const [countdownStage, setCountdownStage] = useState<CountdownStage>(null);
+  const [newRecordBanner, setNewRecordBanner] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(() => loadSimMutedPreference());
@@ -126,6 +135,10 @@ export function RunnerView() {
   const inputRef = useRef<RunnerInput>({ ...NEUTRAL_RUNNER_INPUT });
   const pausedRef = useRef(false);
   const mutedRef = useRef(muted);
+  const countdownActiveRef = useRef(false);
+  const runStartBestRef = useRef(0);
+  const announcedNewRecordRef = useRef(false);
+
   const touchGestureRef = useRef<{
     startX: number;
     startY: number;
@@ -191,20 +204,69 @@ export function RunnerView() {
     };
   }, [clearCanvasTouchGesture, stopAudio]);
 
-  // Auto-fade the 3-second start-of-run key legend overlay
+  // 3–2–1–SEND IT! Launch Countdown sequence when entering playing mode
+  useEffect(() => {
+    if (mode !== "playing") {
+      countdownActiveRef.current = false;
+      setCountdownStage(null);
+      return;
+    }
+
+    countdownActiveRef.current = true;
+    setCountdownStage(3);
+    synthRef.current?.playArcade("lane-shift");
+
+    const t2 = window.setTimeout(() => {
+      setCountdownStage(2);
+      synthRef.current?.playArcade("lane-shift");
+    }, 550);
+
+    const t1 = window.setTimeout(() => {
+      setCountdownStage(1);
+      synthRef.current?.playArcade("lane-shift");
+    }, 1100);
+
+    const tGo = window.setTimeout(() => {
+      countdownActiveRef.current = false;
+      setCountdownStage("GO");
+      synthRef.current?.playArcade("zone-change");
+    }, 1650);
+
+    const tClear = window.setTimeout(() => {
+      setCountdownStage(null);
+    }, 2150);
+
+    return () => {
+      window.clearTimeout(t2);
+      window.clearTimeout(t1);
+      window.clearTimeout(tGo);
+      window.clearTimeout(tClear);
+      countdownActiveRef.current = false;
+    };
+  }, [mode]);
+
+  // Auto-fade the 3.5-second start-of-run key legend overlay (after countdown)
   useEffect(() => {
     if (mode !== "playing" || !keyLegendVisible) return;
     const timer = window.setTimeout(() => {
       setKeyLegendVisible(false);
-    }, 3200);
+    }, 5000);
     return () => window.clearTimeout(timer);
   }, [keyLegendVisible, mode]);
+
+  // Auto-fade mid-run NEW RECORD banner after 2.8s
+  useEffect(() => {
+    if (!newRecordBanner) return;
+    const timer = window.setTimeout(() => setNewRecordBanner(false), 2800);
+    return () => window.clearTimeout(timer);
+  }, [newRecordBanner]);
 
   const finishActiveRun = useCallback(
     (overrideReason?: RunnerRunSummary["endReason"]) => {
       const state = runnerRef.current;
       if (!state) return;
       runnerRef.current = null;
+      countdownActiveRef.current = false;
       const result = finalizeRunnerRun(
         state,
         overrideReason ?? state.endReason ?? "aborted",
@@ -213,6 +275,8 @@ export function RunnerView() {
       setPadState({ brake: false, clutch: false, wheelie: false });
       stopAudio();
       setKeyLegendVisible(false);
+      setNewRecordBanner(false);
+      setCountdownStage(null);
       setPaused(false);
       setHud(null);
       setMode("lobby");
@@ -230,11 +294,19 @@ export function RunnerView() {
     setSubmitError(null);
     setPaused(false);
     setShowLeaderboard(false);
+    setNewRecordBanner(false);
     ensureAudio();
 
     const activeBike = getActiveBike(save);
+    runStartBestRef.current = save.runnerBestDistanceM ?? 0;
+    announcedNewRecordRef.current = false;
+
     const seed =
-      ((save.seed ^ Date.now() ^ Math.imul(save.stats.totalRides + 7, 2654435761)) >>> 0) || 1;
+      ((save.seed ^
+        Date.now() ^
+        Math.imul(save.stats.totalRides + 7, 2654435761)) >>>
+        0) ||
+      1;
     const state = createRunnerState(activeBike, {
       hasTach: save.upgrades.includes("gauge-tach"),
       hasChtGauge: save.upgrades.includes("gauge-cht"),
@@ -248,6 +320,30 @@ export function RunnerView() {
     setRunnerPlaying(true);
     setMode("playing");
   }, [dismissRunnerSummary, ensureAudio, save, setRunnerPlaying]);
+
+  // Instant Rematch keyboard shortcut (R or Enter) on post-run summary screen
+  useEffect(() => {
+    if (mode !== "lobby" || !lastRunnerSummary) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key.toLowerCase() === "r" || e.key === "Enter") {
+        e.preventDefault();
+        startRun();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lastRunnerSummary, mode, startRun]);
 
   // Canvas & 60 Hz Game Loop while playing
   useEffect(() => {
@@ -291,80 +387,99 @@ export function RunnerView() {
       lastTime = now;
 
       if (!pausedRef.current) {
-        acc += dtMs / 1000;
-        let steps = 0;
-        while (acc >= STEP_SEC && steps < 6) {
-          acc -= STEP_SEC;
-          steps++;
-          const stepInput: RunnerInput = { ...inputRef.current };
-          // Consume one-shot pulses
-          inputRef.current.laneDir = 0;
-          inputRef.current.wheeliePulse = false;
-          inputRef.current.kickstartPulse = false;
+        if (countdownActiveRef.current) {
+          // Render static ready-on-the-line frame during 3-2-1 countdown
+          acc = 0;
+          renderer.render(state, 0);
+          synthRef.current?.update(null);
+        } else {
+          acc += dtMs / 1000;
+          let steps = 0;
+          while (acc >= STEP_SEC && steps < 6) {
+            acc -= STEP_SEC;
+            steps++;
+            const stepInput: RunnerInput = { ...inputRef.current };
+            inputRef.current.laneDir = 0;
+            inputRef.current.wheeliePulse = false;
+            inputRef.current.kickstartPulse = false;
 
-          const events = stepRunner(state, stepInput, STEP_SEC);
+            const events = stepRunner(state, stepInput, STEP_SEC);
 
-          for (const ev of events) {
-            switch (ev.type) {
-              case "sim":
-                synthRef.current?.playEvent(ev.event);
-                break;
-              case "lane-shift":
-                synthRef.current?.playArcade("lane-shift");
-                break;
-              case "wheelie":
-                synthRef.current?.playArcade("wheelie", { strong: ev.strong });
-                break;
-              case "wheelie-clear":
-                synthRef.current?.playArcade("wheelie-clear");
-                renderer.spawnBurstAtPlayer(state, "#FFD700", 10);
-                break;
-              case "close-call":
-                synthRef.current?.playArcade("close-call");
-                break;
-              case "pickup":
-                synthRef.current?.playArcade("pickup", {
-                  comboStep: ev.comboStep,
-                });
-                renderer.spawnBurstAtPlayer(state, "#22D3EE", 8);
-                break;
-              case "shop-arch":
-                synthRef.current?.playArcade("shop-arch", { shop: ev.shop });
-                renderer.spawnBurstAtPlayer(state, "#4ADE80", 14);
-                break;
-              case "hit":
-                synthRef.current?.playArcade("hit");
-                renderer.spawnBurstAtPlayer(state, "#EF4444", 14);
-                break;
-              case "car-horn":
-                synthRef.current?.playArcade("car-horn");
-                break;
-              case "dog-bark":
-                synthRef.current?.playArcade("dog-bark");
-                break;
-              case "zone-change":
-                synthRef.current?.playArcade("zone-change");
-                break;
+            for (const ev of events) {
+              switch (ev.type) {
+                case "sim":
+                  synthRef.current?.playEvent(ev.event);
+                  break;
+                case "lane-shift":
+                  synthRef.current?.playArcade("lane-shift");
+                  break;
+                case "wheelie":
+                  synthRef.current?.playArcade("wheelie", { strong: ev.strong });
+                  break;
+                case "wheelie-clear":
+                  synthRef.current?.playArcade("wheelie-clear");
+                  renderer.spawnBurstAtPlayer(state, "#E09F1F", 10);
+                  break;
+                case "close-call":
+                  synthRef.current?.playArcade("close-call");
+                  break;
+                case "pickup":
+                  synthRef.current?.playArcade("pickup", {
+                    comboStep: ev.comboStep,
+                  });
+                  renderer.spawnBurstAtPlayer(state, "#22D3EE", 8);
+                  break;
+                case "shop-arch":
+                  synthRef.current?.playArcade("shop-arch", { shop: ev.shop });
+                  renderer.spawnBurstAtPlayer(state, "#4ADE80", 14);
+                  break;
+                case "hit":
+                  synthRef.current?.playArcade("hit");
+                  renderer.spawnBurstAtPlayer(state, "#EF4444", 14);
+                  break;
+                case "car-horn":
+                  synthRef.current?.playArcade("car-horn");
+                  break;
+                case "dog-bark":
+                  synthRef.current?.playArcade("dog-bark");
+                  break;
+                case "zone-change":
+                  synthRef.current?.playArcade("zone-change");
+                  break;
+              }
+            }
+
+            if (state.finished) {
+              finishActiveRun();
+              return;
             }
           }
+          if (steps >= 6) acc = 0;
 
-          if (state.finished) {
-            finishActiveRun();
-            return;
+          synthRef.current?.update(
+            buildRunnerAudioTelemetry(
+              state,
+              inputRef.current.brake,
+              inputRef.current.clutch,
+            ),
+          );
+
+          renderer.render(state, dtMs / 1000);
+
+          if (now - lastHudMs >= 66) {
+            lastHudMs = now;
+            const snap = buildRunnerHudSnapshot(state);
+            setHud(snap);
+            if (
+              !announcedNewRecordRef.current &&
+              runStartBestRef.current > 0 &&
+              snap.distanceM > runStartBestRef.current
+            ) {
+              announcedNewRecordRef.current = true;
+              setNewRecordBanner(true);
+              synthRef.current?.playArcade("zone-change");
+            }
           }
-        }
-        if (steps >= 6) acc = 0;
-
-        // Feed real 2-stroke firing-pulse synth
-        synthRef.current?.update(
-          buildRunnerAudioTelemetry(state, inputRef.current.brake, inputRef.current.clutch),
-        );
-
-        renderer.render(state, dtMs / 1000);
-
-        if (now - lastHudMs >= 66) {
-          lastHudMs = now;
-          setHud(buildRunnerHudSnapshot(state));
         }
       }
 
@@ -387,7 +502,8 @@ export function RunnerView() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA"))
+        return;
 
       ensureAudio();
 
@@ -401,7 +517,7 @@ export function RunnerView() {
         setMuted((m) => !m);
         return;
       }
-      if (pausedRef.current) return;
+      if (pausedRef.current || countdownActiveRef.current) return;
 
       if (e.code === "ArrowUp" || e.code === "KeyW") {
         e.preventDefault();
@@ -409,14 +525,22 @@ export function RunnerView() {
       } else if (e.code === "ArrowDown" || e.code === "KeyS") {
         e.preventDefault();
         if (!e.repeat) inputRef.current.laneDir = 1;
-      } else if (e.code === "Space" || e.code === "ArrowRight" || e.code === "KeyD") {
+      } else if (
+        e.code === "Space" ||
+        e.code === "ArrowRight" ||
+        e.code === "KeyD"
+      ) {
         e.preventDefault();
         if (!e.repeat) inputRef.current.wheeliePulse = true;
         inputRef.current.wheelieHeld = true;
       } else if (e.code === "KeyQ") {
         e.preventDefault();
         inputRef.current.clutch = true;
-      } else if (e.code === "KeyB" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      } else if (
+        e.code === "KeyB" ||
+        e.code === "ShiftLeft" ||
+        e.code === "ShiftRight"
+      ) {
         e.preventDefault();
         inputRef.current.brake = true;
       } else if (e.code === "KeyR") {
@@ -430,7 +554,11 @@ export function RunnerView() {
         inputRef.current.wheelieHeld = false;
       }
       if (e.code === "KeyQ") inputRef.current.clutch = false;
-      if (e.code === "KeyB" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      if (
+        e.code === "KeyB" ||
+        e.code === "ShiftLeft" ||
+        e.code === "ShiftRight"
+      ) {
         inputRef.current.brake = false;
       }
     };
@@ -499,44 +627,47 @@ export function RunnerView() {
       Math.max(0, (hud.seizeClutchWindowMs / SEIZE_CLUTCH_WINDOW_MS) * 100),
     );
     const pipeName = getPartById(bike.parts.exhaust)?.name ?? "Stock Pipe";
+    const liveBestM = Math.max(runStartBestRef.current, hud.distanceM);
+    const beatingBest =
+      runStartBestRef.current > 0 && hud.distanceM > runStartBestRef.current;
 
     return (
-      <div className="flex h-full w-full min-w-0 flex-col gap-1.5 p-1.5 select-none md:h-auto md:gap-3 md:p-0">
-        {/* Mobile Ultra-Compact Arcade HUD Strip */}
-        <div className="flex shrink-0 items-center justify-between gap-1.5 border-2 border-[#FFD700] bg-zinc-950 px-2 py-1.5 md:hidden">
+      <div className="flex h-full w-full min-w-0 flex-col gap-1.5 select-none p-1.5 md:gap-2 md:p-0">
+        {/* Mobile Compact Arcade HUD Strip */}
+        <div className="flex shrink-0 items-center justify-between gap-1.5 rounded-[2px] border border-cream/15 bg-[#141210] px-2 py-1.5 md:hidden">
           <div className="flex min-w-0 items-center gap-2">
-            {/* Score + Combo */}
             <div className="min-w-0">
               <div className="flex items-baseline gap-1">
                 <span
-                  className="text-base font-black leading-none text-[#FFD700] tabular-nums"
-                  style={{ fontFamily: "var(--font-orbitron), Orbitron, monospace" }}
+                  className="text-base font-bold leading-none text-amber tabular-nums"
+                  style={{
+                    fontFamily: "var(--font-orbitron), Orbitron, monospace",
+                  }}
                 >
                   {hud.score.toLocaleString()}
                 </span>
                 <span
-                  className={`text-[10px] font-black uppercase ${
+                  className={`font-mono text-[10px] font-bold uppercase ${
                     hud.comboMultiplier >= 3
-                      ? "text-[#FFD700]"
+                      ? "text-amber"
                       : hud.comboMultiplier === 2
                         ? "text-cyan-300"
-                        : "text-zinc-400"
+                        : "text-ink-muted-dark"
                   }`}
                 >
                   x{hud.comboMultiplier}
                 </span>
               </div>
-              <div className="mt-0.5 h-1.5 w-16 overflow-hidden border border-zinc-700 bg-black">
+              <div className="mt-0.5 h-1.5 w-16 overflow-hidden rounded-[1px] bg-cream/15">
                 <div
-                  className="h-full bg-[#FFD700] transition-all duration-75"
+                  className="h-full bg-amber transition-all duration-75"
                   style={{ width: `${hud.comboPct}%` }}
                 />
               </div>
             </div>
 
-            {/* Hearts */}
             <div
-              className="flex items-center gap-0.5 border-l border-zinc-800 pl-2"
+              className="flex items-center gap-0.5 border-l border-cream/15 pl-2"
               aria-label={`Health ${hud.health} of ${hud.maxHealth}`}
             >
               {Array.from({ length: hud.maxHealth }).map((_, idx) => (
@@ -545,44 +676,34 @@ export function RunnerView() {
                   className={`h-4 w-4 ${
                     idx < hud.health
                       ? "fill-red-500 text-red-500"
-                      : "text-zinc-700"
+                      : "text-cream/15"
                   }`}
                 />
               ))}
             </div>
           </div>
 
-          {/* Right: Speed, CHT / Powerup, Mute, Pause, Quit */}
           <div className="flex shrink-0 items-center gap-1">
             {hud.turboSec > 0 && (
-              <span className="border border-black bg-[#FFD700] px-1 py-0.5 text-[9px] font-black uppercase text-black">
+              <span className="rounded-[2px] bg-amber px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#0D0C0A]">
                 TURBO
               </span>
             )}
             {hud.magnetSec > 0 && hud.turboSec <= 0 && (
-              <span className="border border-black bg-cyan-400 px-1 py-0.5 text-[9px] font-black uppercase text-black">
+              <span className="rounded-[2px] bg-cyan-400 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#0D0C0A]">
                 MAG
               </span>
             )}
-            {hud.hasChtGauge && hud.chtC >= 180 && (
+            <div className="rounded-[2px] border border-cream/15 bg-[#0A0908] px-1.5 py-0.5 text-right">
               <span
-                className={`border px-1 py-0.5 text-[9px] font-black tabular-nums ${
-                  hud.chtC > 195
-                    ? "border-red-500 bg-red-950 text-red-200"
-                    : "border-orange-500 bg-black text-orange-300"
-                }`}
-              >
-                {Math.round(hud.chtC)}°C
-              </span>
-            )}
-            <div className="border border-zinc-700 bg-black px-1.5 py-0.5 text-right">
-              <span
-                className="text-sm font-black text-white tabular-nums"
-                style={{ fontFamily: "var(--font-orbitron), Orbitron, monospace" }}
+                className="text-sm font-bold text-cream tabular-nums"
+                style={{
+                  fontFamily: "var(--font-orbitron), Orbitron, monospace",
+                }}
               >
                 {Math.round(hud.speedMph)}
               </span>
-              <span className="ml-0.5 text-[9px] font-black uppercase text-zinc-400">
+              <span className="ml-0.5 font-mono text-[9px] font-bold uppercase text-ink-muted-dark">
                 MPH
               </span>
             </div>
@@ -593,12 +714,12 @@ export function RunnerView() {
                 setMuted((m) => !m);
               }}
               aria-label={muted ? "Unmute audio" : "Mute audio"}
-              className="flex h-8 w-8 items-center justify-center border-2 border-zinc-700 bg-black text-zinc-200"
+              className="flex h-8 w-8 items-center justify-center rounded-[2px] border border-cream/15 bg-[#0A0908] text-cream"
             >
               {muted ? (
                 <VolumeX className="h-3.5 w-3.5 text-red-400" />
               ) : (
-                <Volume2 className="h-3.5 w-3.5 text-[#FFD700]" />
+                <Volume2 className="h-3.5 w-3.5 text-amber" />
               )}
             </button>
             <button
@@ -608,7 +729,7 @@ export function RunnerView() {
                 setPaused((p) => !p);
               }}
               aria-label={paused ? "Resume run" : "Pause run"}
-              className="flex h-8 w-8 items-center justify-center border-2 border-zinc-700 bg-black text-zinc-200"
+              className="flex h-8 w-8 items-center justify-center rounded-[2px] border border-cream/15 bg-[#0A0908] text-cream"
             >
               {paused ? (
                 <Play className="h-3.5 w-3.5 text-emerald-400" />
@@ -622,223 +743,31 @@ export function RunnerView() {
                 e.currentTarget.blur();
                 finishActiveRun("aborted");
               }}
-              className="flex h-8 items-center border-2 border-zinc-700 bg-zinc-900 px-2 text-[10px] font-black uppercase text-zinc-200"
+              className="flex h-8 items-center rounded-[2px] border border-cream/15 bg-[#1B1916] px-2 font-mono text-[10px] font-bold uppercase text-cream"
             >
               Quit
             </button>
           </div>
         </div>
 
-        {/* Desktop Top Arcade HUD Strip */}
-        <div className="hidden flex-wrap items-center justify-between gap-2 border-4 border-[#FFD700] bg-zinc-950 px-3 py-2 shadow-[4px_4px_0px_0px_#000] md:flex">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Score */}
-            <div>
-              <div className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
-                Score
-              </div>
-              <div
-                className="text-xl font-black leading-none text-[#FFD700] tabular-nums sm:text-2xl"
-                style={{ fontFamily: "var(--font-orbitron), Orbitron, monospace" }}
-              >
-                {hud.score.toLocaleString()}
-              </div>
-            </div>
-
-            {/* Combo */}
-            <div className="min-w-[84px] border-l-2 border-zinc-800 pl-3">
-              <div className="flex items-center justify-between text-[10px] font-black uppercase">
-                <span className="text-zinc-400">Combo</span>
-                <span
-                  className={
-                    hud.comboMultiplier >= 3
-                      ? "text-[#FFD700]"
-                      : hud.comboMultiplier === 2
-                        ? "text-cyan-300"
-                        : "text-zinc-400"
-                  }
-                >
-                  x{hud.comboMultiplier}
-                </span>
-              </div>
-              <div className="mt-1 h-2 w-full overflow-hidden border border-zinc-700 bg-black">
-                <div
-                  className="h-full bg-[#FFD700] transition-all duration-75"
-                  style={{ width: `${hud.comboPct}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Hearts */}
-            <div className="flex items-center gap-1 border-l-2 border-zinc-800 pl-3" aria-label={`Health ${hud.health} of ${hud.maxHealth}`}>
-              {Array.from({ length: hud.maxHealth }).map((_, idx) => (
-                <Heart
-                  key={idx}
-                  className={`h-5 w-5 ${
-                    idx < hud.health
-                      ? "fill-red-500 text-red-500"
-                      : "text-zinc-700"
-                  }`}
-                />
-              ))}
-            </div>
-
-            {/* Zone & Distance */}
-            <div className="hidden border-l-2 border-zinc-800 pl-3 md:block">
-              <div
-                className="text-[11px] font-black uppercase tracking-wider"
-                style={{ color: hud.zoneAccentHex }}
-              >
-                {hud.zoneName}
-              </div>
-              <div className="text-[11px] font-bold text-zinc-400 tabular-nums">
-                {hud.distanceM}m • {hud.partsCollected} parts
-              </div>
-            </div>
-
-            {/* Grade / Headwind Chips */}
-            {(Math.abs(hud.gradePct) >= 2 || hud.headwindActive) && (
-              <div className="flex flex-wrap items-center gap-1.5 border-l-2 border-zinc-800 pl-3">
-                {hud.gradePct >= 2 && (
-                  <span className="border-2 border-black bg-orange-500 px-2 py-0.5 text-[10px] font-black uppercase text-black tabular-nums">
-                    CLIMB +{Math.round(hud.gradePct)}%
-                  </span>
-                )}
-                {hud.gradePct <= -2 && (
-                  <span className="border-2 border-black bg-cyan-400 px-2 py-0.5 text-[10px] font-black uppercase text-black tabular-nums">
-                    DOWNHILL {Math.round(hud.gradePct)}%
-                  </span>
-                )}
-                {hud.headwindActive && (
-                  <span className="border-2 border-black bg-indigo-400 px-2 py-0.5 text-[10px] font-black uppercase text-black">
-                    HEADWIND
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Right: Speed, Tach, Powerups & Controls */}
-          <div className="flex items-center gap-2">
-            {hud.turboSec > 0 && (
-              <span className="inline-flex items-center gap-1 border-2 border-black bg-[#FFD700] px-2 py-0.5 text-[10px] font-black uppercase text-black">
-                <Zap className="h-3 w-3" />
-                TURBO {hud.turboSec.toFixed(1)}s
-              </span>
-            )}
-            {hud.magnetSec > 0 && (
-              <span className="inline-flex items-center gap-1 border-2 border-black bg-cyan-400 px-2 py-0.5 text-[10px] font-black uppercase text-black">
-                <Magnet className="h-3 w-3" />
-                MAGNET {hud.magnetSec.toFixed(1)}s
-              </span>
-            )}
-
-            <div className="border-2 border-zinc-700 bg-black px-2.5 py-1 text-right">
-              <span
-                className="text-base font-black text-white tabular-nums"
-                style={{ fontFamily: "var(--font-orbitron), Orbitron, monospace" }}
-              >
-                {Math.round(hud.speedMph)}
-              </span>
-              <span className="ml-1 text-[10px] font-black uppercase text-zinc-400">
-                MPH
-              </span>
-            </div>
-
-            {hud.hasTach && (() => {
-              const rpmPct = Math.min(
-                100,
-                Math.max(0, (hud.rpm / Math.max(1000, hud.maxRpm)) * 100),
-              );
-              return (
-                <div
-                  className={`hidden min-w-[92px] border-2 px-2 py-1 transition-colors sm:block ${
-                    hud.powerbandActive
-                      ? "border-[#FFD700] bg-[#FFD700]/15 text-[#FFD700] shadow-[0_0_12px_rgba(255,215,0,0.45)]"
-                      : "border-zinc-700 bg-black text-cyan-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1 text-[10px] font-black tabular-nums">
-                    <span>{Math.round(hud.rpm)}</span>
-                    <span className="text-[9px] opacity-80">RPM</span>
-                  </div>
-                  <div className="mt-0.5 h-1.5 w-full overflow-hidden bg-zinc-900">
-                    <div
-                      className={`h-full transition-all duration-75 ${
-                        rpmPct > 88
-                          ? "bg-red-500"
-                          : hud.powerbandActive
-                            ? "bg-[#FFD700]"
-                            : "bg-cyan-400"
-                      }`}
-                      style={{ width: `${rpmPct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })()}
-
-            {hud.hasChtGauge && (
-              <div
-                className={`hidden border-2 px-2 py-1 text-[11px] font-black tabular-nums sm:block ${
-                  hud.chtC > 195
-                    ? "border-red-500 bg-red-950 text-red-200"
-                    : "border-zinc-700 bg-black text-orange-300"
-                }`}
-              >
-                {Math.round(hud.chtC)}°C
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                setMuted((m) => !m);
-              }}
-              aria-label={muted ? "Unmute audio" : "Mute audio"}
-              className="border-2 border-zinc-700 bg-black p-1.5 text-zinc-200 hover:border-[#FFD700] hover:text-[#FFD700]"
-            >
-              {muted ? <VolumeX className="h-4 w-4 text-red-400" /> : <Volume2 className="h-4 w-4 text-[#FFD700]" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                setPaused((p) => !p);
-              }}
-              aria-label={paused ? "Resume run" : "Pause run"}
-              className="border-2 border-zinc-700 bg-black p-1.5 text-zinc-200 hover:border-[#FFD700] hover:text-[#FFD700]"
-            >
-              {paused ? <Play className="h-4 w-4 text-emerald-400" /> : <Pause className="h-4 w-4" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                finishActiveRun("aborted");
-              }}
-              className="border-2 border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[11px] font-black uppercase text-zinc-200 hover:border-red-400 hover:text-red-300"
-            >
-              Quit
-            </button>
-          </div>
-        </div>
-
-        {/* Main 3-Lane Canvas Stage */}
+        {/* Main Full-Height 3-Lane Canvas Stage + Diegetic Overlays */}
         <div
           ref={stageRef}
           onTouchStart={(e) => {
             ensureAudio();
-            if (pausedRef.current) return;
+            if (pausedRef.current || countdownActiveRef.current) return;
             const t = e.touches[0];
             if (!t) return;
             clearCanvasTouchGesture();
             const holdTimer = window.setTimeout(() => {
               const g = touchGestureRef.current;
-              if (!g || g.swiped || pausedRef.current) return;
+              if (
+                !g ||
+                g.swiped ||
+                pausedRef.current ||
+                countdownActiveRef.current
+              )
+                return;
               g.holdingWheelie = true;
               inputRef.current.wheeliePulse = true;
               inputRef.current.wheelieHeld = true;
@@ -856,7 +785,8 @@ export function RunnerView() {
           onTouchMove={(e) => {
             const g = touchGestureRef.current;
             const t = e.touches[0];
-            if (!g || !t || pausedRef.current) return;
+            if (!g || !t || pausedRef.current || countdownActiveRef.current)
+              return;
             const dy = t.clientY - g.lastSwipeY;
             if (Math.abs(dy) >= 22) {
               if (g.holdTimer !== null) {
@@ -882,7 +812,14 @@ export function RunnerView() {
             const startX = g.startX;
             const startY = g.startY;
             clearCanvasTouchGesture();
-            if (pausedRef.current || wasSwiped || wasHolding || !t) return;
+            if (
+              pausedRef.current ||
+              countdownActiveRef.current ||
+              wasSwiped ||
+              wasHolding ||
+              !t
+            )
+              return;
             const dx = Math.abs(t.clientX - startX);
             const dy = Math.abs(t.clientY - startY);
             if (dx < 24 && dy < 24) {
@@ -890,9 +827,242 @@ export function RunnerView() {
             }
           }}
           onTouchCancel={clearCanvasTouchGesture}
-          className="relative min-h-0 w-full min-w-0 flex-1 touch-none overflow-hidden border-2 border-black bg-zinc-950 md:h-[440px] md:flex-none md:border-4 md:shadow-[6px_6px_0px_0px_#000]"
+          className="relative min-h-0 w-full min-w-0 flex-1 touch-none overflow-hidden rounded-[2px] border border-cream/15 bg-[#0A0908]"
         >
           <canvas ref={canvasRef} className="block h-full w-full" />
+
+          {/* Desktop Diegetic Top-Left Score / Combo / Hearts / Zone HUD */}
+          <div className="pointer-events-none absolute top-3 left-3 z-20 hidden items-center gap-3 rounded-[2px] border border-cream/15 bg-[#0D0C0A]/80 px-3 py-2 backdrop-blur-sm md:flex">
+            <div>
+              <div className="font-mono text-[9px] font-bold uppercase tracking-widest text-ink-muted-dark">
+                Score
+              </div>
+              <div
+                className="text-xl font-bold leading-none text-amber tabular-nums"
+                style={{
+                  fontFamily: "var(--font-orbitron), Orbitron, monospace",
+                }}
+              >
+                {hud.score.toLocaleString()}
+              </div>
+            </div>
+
+            <div className="min-w-[78px] border-l border-cream/15 pl-3">
+              <div className="flex items-center justify-between font-mono text-[9px] font-bold uppercase">
+                <span className="text-ink-muted-dark">Combo</span>
+                <span
+                  className={
+                    hud.comboMultiplier >= 3
+                      ? "text-amber"
+                      : hud.comboMultiplier === 2
+                        ? "text-cyan-300"
+                        : "text-ink-muted-dark"
+                  }
+                >
+                  x{hud.comboMultiplier}
+                </span>
+              </div>
+              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-[1px] bg-cream/15">
+                <div
+                  className="h-full bg-amber transition-all duration-75"
+                  style={{ width: `${hud.comboPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div
+              className="flex items-center gap-1 border-l border-cream/15 pl-3"
+              aria-label={`Health ${hud.health} of ${hud.maxHealth}`}
+            >
+              {Array.from({ length: hud.maxHealth }).map((_, idx) => (
+                <Heart
+                  key={idx}
+                  className={`h-4 w-4 ${
+                    idx < hud.health
+                      ? "fill-red-500 text-red-500"
+                      : "text-cream/15"
+                  }`}
+                />
+              ))}
+            </div>
+
+            <div className="border-l border-cream/15 pl-3">
+              <div
+                className="font-mono text-[10px] font-bold uppercase tracking-wider"
+                style={{ color: hud.zoneAccentHex }}
+              >
+                {hud.zoneName}
+              </div>
+              <div className="font-mono text-[10px] text-ink-muted-dark tabular-nums">
+                {hud.distanceM}m · {hud.partsCollected} parts
+              </div>
+            </div>
+
+            {(Math.abs(hud.gradePct) >= 2 || hud.headwindActive) && (
+              <div className="flex items-center gap-1 border-l border-cream/15 pl-2.5">
+                {hud.gradePct >= 2 && (
+                  <span className="rounded-[2px] bg-orange-500 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#0D0C0A] tabular-nums">
+                    +{Math.round(hud.gradePct)}%
+                  </span>
+                )}
+                {hud.gradePct <= -2 && (
+                  <span className="rounded-[2px] bg-cyan-400 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#0D0C0A] tabular-nums">
+                    {Math.round(hud.gradePct)}%
+                  </span>
+                )}
+                {hud.headwindActive && (
+                  <span className="rounded-[2px] bg-indigo-400 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#0D0C0A]">
+                    WIND
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Desktop Diegetic Top-Right Best / Telemetry / Pause / Quit HUD */}
+          <div className="absolute top-3 right-3 z-20 hidden items-center gap-1.5 md:flex">
+            {hud.turboSec > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-[2px] bg-amber px-2 py-1 font-mono text-[10px] font-bold uppercase text-[#0D0C0A]">
+                <Zap className="h-3 w-3" />
+                TURBO {hud.turboSec.toFixed(1)}s
+              </span>
+            )}
+            {hud.magnetSec > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-[2px] bg-cyan-400 px-2 py-1 font-mono text-[10px] font-bold uppercase text-[#0D0C0A]">
+                <Magnet className="h-3 w-3" />
+                MAG {hud.magnetSec.toFixed(1)}s
+              </span>
+            )}
+
+            {/* Personal Best Tracker */}
+            {liveBestM > 0 && (
+              <div
+                className={`rounded-[2px] border px-2.5 py-1.5 backdrop-blur-sm ${
+                  beatingBest
+                    ? "border-amber bg-amber/20 text-amber"
+                    : "border-cream/15 bg-[#0D0C0A]/80 text-ink-muted-dark"
+                }`}
+              >
+                <div className="font-mono text-[9px] font-bold uppercase">
+                  {beatingBest ? "NEW BEST" : "BEST"}
+                </div>
+                <div
+                  className="text-xs font-bold leading-none tabular-nums"
+                  style={{
+                    fontFamily: "var(--font-orbitron), Orbitron, monospace",
+                  }}
+                >
+                  {liveBestM}m
+                </div>
+              </div>
+            )}
+
+            {/* Speed */}
+            <div className="rounded-[2px] border border-cream/15 bg-[#0D0C0A]/85 px-2.5 py-1.5 text-right backdrop-blur-sm">
+              <span
+                className="text-base font-bold text-cream tabular-nums"
+                style={{
+                  fontFamily: "var(--font-orbitron), Orbitron, monospace",
+                }}
+              >
+                {Math.round(hud.speedMph)}
+              </span>
+              <span className="ml-1 font-mono text-[9px] font-bold uppercase text-ink-muted-dark">
+                MPH
+              </span>
+            </div>
+
+            {/* Tach */}
+            {hud.hasTach &&
+              (() => {
+                const rpmPct = Math.min(
+                  100,
+                  Math.max(0, (hud.rpm / Math.max(1000, hud.maxRpm)) * 100),
+                );
+                return (
+                  <div
+                    className={`min-w-[88px] rounded-[2px] border px-2 py-1 backdrop-blur-sm ${
+                      hud.powerbandActive
+                        ? "border-amber bg-amber/15 text-amber"
+                        : "border-cream/15 bg-[#0D0C0A]/85 text-cyan-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1 font-mono text-[10px] font-bold tabular-nums">
+                      <span>{Math.round(hud.rpm)}</span>
+                      <span className="text-[8px] opacity-75">RPM</span>
+                    </div>
+                    <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-[1px] bg-cream/15">
+                      <div
+                        className={`h-full transition-all duration-75 ${
+                          rpmPct > 88
+                            ? "bg-red-500"
+                            : hud.powerbandActive
+                              ? "bg-amber"
+                              : "bg-cyan-400"
+                        }`}
+                        style={{ width: `${rpmPct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
+
+            {/* CHT */}
+            {hud.hasChtGauge && (
+              <div
+                className={`rounded-[2px] border px-2 py-1.5 font-mono text-[11px] font-bold tabular-nums backdrop-blur-sm ${
+                  hud.chtC > 195
+                    ? "border-red-500 bg-red-950/90 text-red-200"
+                    : "border-cream/15 bg-[#0D0C0A]/85 text-amber"
+                }`}
+              >
+                {Math.round(hud.chtC)}°C
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setMuted((m) => !m);
+              }}
+              aria-label={muted ? "Unmute audio" : "Mute audio"}
+              className="rounded-[2px] border border-cream/15 bg-[#0D0C0A]/85 p-1.5 text-cream backdrop-blur-sm hover:border-amber hover:text-amber"
+            >
+              {muted ? (
+                <VolumeX className="h-4 w-4 text-red-400" />
+              ) : (
+                <Volume2 className="h-4 w-4 text-amber" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setPaused((p) => !p);
+              }}
+              aria-label={paused ? "Resume run" : "Pause run"}
+              className="rounded-[2px] border border-cream/15 bg-[#0D0C0A]/85 p-1.5 text-cream backdrop-blur-sm hover:border-amber hover:text-amber"
+            >
+              {paused ? (
+                <Play className="h-4 w-4 text-emerald-400" />
+              ) : (
+                <Pause className="h-4 w-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                finishActiveRun("aborted");
+              }}
+              className="rounded-[2px] border border-cream/20 bg-[#1B1916]/90 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-cream backdrop-blur-sm hover:border-red-400 hover:text-red-300"
+            >
+              Quit
+            </button>
+          </div>
 
           {/* Subtle "ON THE PIPE" / Turbo screen-edge glow */}
           {(hud.powerbandActive || hud.turboSec > 0) && !hud.dying && (
@@ -900,48 +1070,83 @@ export function RunnerView() {
               aria-hidden="true"
               className={`pointer-events-none absolute inset-0 z-10 transition-opacity duration-200 ${
                 hud.turboSec > 0
-                  ? "shadow-[inset_0_0_36px_rgba(255,215,0,0.45)]"
-                  : "shadow-[inset_0_0_28px_rgba(56,189,248,0.35)]"
+                  ? "shadow-[inset_0_0_36px_rgba(224,159,31,0.45)]"
+                  : "shadow-[inset_0_0_28px_rgba(56,189,248,0.3)]"
               }`}
             />
           )}
 
-          {/* Start-of-Run 3-Second Auto-Fading Key / Touch Legend Pill */}
-          {keyLegendVisible && !paused && !hud.seizeActive && !hud.dying && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-2 transition-opacity duration-500 md:bottom-3 md:px-3">
-              <div className="border-2 border-[#FFD700] bg-black/85 px-2.5 py-1 text-center text-[10px] font-black uppercase tracking-wide text-[#FFD700] shadow-[3px_3px_0px_#000] md:hidden">
-                Swipe Up/Down or Use Pads &bull; Hold Wheelie &bull; Clutch If Hot
+          {/* 3-2-1-SEND IT! Launch Countdown Overlay */}
+          {countdownStage !== null && !paused && (
+            <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/35">
+              <div
+                className={`text-center tracking-wider drop-shadow-[4px_4px_0px_rgba(13,12,10,0.95)] ${
+                  countdownStage === "GO"
+                    ? "text-6xl text-emerald-400 sm:text-8xl"
+                    : "text-7xl text-amber sm:text-9xl"
+                }`}
+                style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
+              >
+                {countdownStage === "GO" ? "SEND IT!" : countdownStage}
               </div>
-              <div className="hidden border-2 border-[#FFD700] bg-black/85 px-3 py-1.5 text-center text-[11px] font-black uppercase tracking-wide text-[#FFD700] shadow-[3px_3px_0px_#000] md:block">
-                W/S Lanes &bull; Space Hold/Tap Wheelie &bull; Q Clutch &bull; B
-                Coast &bull; R Kick &bull; Esc Pause
+              {countdownStage !== "GO" && (
+                <span className="mt-2 rounded-[2px] border border-cream/20 bg-[#0D0C0A]/85 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-widest text-cream">
+                  Get Ready · {bike.nickname}
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Mid-Run NEW RECORD! Banner */}
+          {newRecordBanner && !paused && !hud.dying && (
+            <div className="pointer-events-none absolute inset-x-0 top-16 z-30 flex justify-center px-4">
+              <div className="inline-flex items-center gap-2 rounded-[2px] border-2 border-amber bg-[#0D0C0A]/90 px-4 py-1.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-amber shadow-[0_8px_24px_rgba(0,0,0,0.8)]">
+                <Trophy className="h-4 w-4 text-amber" />
+                NEW PERSONAL BEST DISTANCE!
               </div>
             </div>
           )}
 
-          {/* Floating Arcade & Diagnostic Popups (upper-center safe band) */}
-          <div className="pointer-events-none absolute inset-x-0 top-3 z-[25] flex flex-col items-center gap-1.5 px-4">
+          {/* Start-of-Run Auto-Fading Key Legend Pill */}
+          {keyLegendVisible &&
+            countdownStage === null &&
+            !paused &&
+            !hud.seizeActive &&
+            !hud.dying && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-2 md:bottom-3 md:px-3">
+                <div className="rounded-[2px] border border-amber/70 bg-[#0D0C0A]/90 px-2.5 py-1 text-center font-mono text-[10px] font-bold uppercase tracking-wide text-amber md:hidden">
+                  Swipe Up/Down or Pads · Hold Wheelie · Clutch If Hot
+                </div>
+                <div className="hidden rounded-[2px] border border-amber/70 bg-[#0D0C0A]/90 px-3 py-1.5 text-center font-mono text-[11px] font-bold uppercase tracking-wide text-amber md:block">
+                  W/S Lanes · Space Hold/Tap Wheelie · Q Clutch · B Coast · R
+                  Kick · Esc Pause
+                </div>
+              </div>
+            )}
+
+          {/* Floating Arcade & Diagnostic Popups */}
+          <div className="pointer-events-none absolute inset-x-0 top-14 z-[25] flex flex-col items-center gap-1.5 px-4 md:top-16">
             {hud.popups.map((p) => {
               const toneClass =
                 p.tone === "red"
-                  ? "border-black bg-red-600 text-white"
+                  ? "border-red-400 bg-red-600/95 text-white"
                   : p.tone === "orange"
-                    ? "border-black bg-orange-500 text-black"
+                    ? "border-orange-400 bg-orange-500/95 text-[#0D0C0A]"
                     : p.tone === "cyan"
-                      ? "border-black bg-cyan-400 text-black"
+                      ? "border-cyan-300 bg-cyan-400/95 text-[#0D0C0A]"
                       : p.tone === "green"
-                        ? "border-black bg-emerald-400 text-black"
-                        : "border-black bg-[#FFD700] text-black";
+                        ? "border-emerald-300 bg-emerald-400/95 text-[#0D0C0A]"
+                        : "border-amber bg-amber/95 text-[#0D0C0A]";
               return (
                 <div
                   key={p.id}
-                  className={`max-w-[90%] border-[3px] px-3 py-1 text-center shadow-[4px_4px_0px_0px_#000] ${toneClass}`}
+                  className={`max-w-[90%] rounded-[2px] border px-3 py-1 text-center shadow-[0_4px_14px_rgba(0,0,0,0.65)] ${toneClass}`}
                 >
-                  <div className="text-xs font-black uppercase tracking-wider sm:text-sm">
+                  <div className="font-mono text-xs font-bold uppercase tracking-wider">
                     {p.text}
                   </div>
                   {p.subtext && (
-                    <div className="text-[10px] font-bold opacity-90">
+                    <div className="text-[10px] font-semibold opacity-90">
                       {p.subtext}
                     </div>
                   )}
@@ -950,22 +1155,22 @@ export function RunnerView() {
             })}
           </div>
 
-          {/* URGENT SEIZE CLUTCH-SAVE TOP-BAND ALERT + EDGE VIGNETTE (lanes stay visible!) */}
+          {/* URGENT SEIZE CLUTCH-SAVE TOP-BAND ALERT + EDGE VIGNETTE */}
           {hud.seizeActive && !hud.dying && (
             <>
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-20 animate-pulse border-4 border-red-500 shadow-[inset_0_0_48px_rgba(239,68,68,0.85)]"
+                className="pointer-events-none absolute inset-0 z-20 animate-pulse border-2 border-red-500 shadow-[inset_0_0_48px_rgba(239,68,68,0.8)]"
               />
-              <div className="absolute inset-x-3 top-2 z-30 flex flex-wrap items-center justify-between gap-2 border-4 border-black bg-red-600 px-3 py-2 text-white shadow-[5px_5px_0px_#000]">
+              <div className="absolute inset-x-3 top-2 z-30 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border-2 border-red-400 bg-red-950/95 px-3 py-2 text-cream shadow-[0_8px_24px_rgba(0,0,0,0.85)]">
                 <div className="min-w-[180px] flex-1">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider sm:text-sm">
-                    <OctagonAlert className="h-4 w-4 shrink-0 animate-bounce text-[#FFD700]" />
+                  <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-red-200">
+                    <OctagonAlert className="h-4 w-4 shrink-0 animate-bounce text-amber" />
                     <span>ENGINE SEIZING! PULL CLUTCH [Q] NOW!</span>
                   </div>
-                  <div className="mt-1.5 h-2 w-full overflow-hidden border border-black bg-black">
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-[1px] bg-black">
                     <div
-                      className="h-full bg-[#FFD700]"
+                      className="h-full bg-amber"
                       style={{ width: `${seizePct}%` }}
                     />
                   </div>
@@ -991,7 +1196,7 @@ export function RunnerView() {
                   onLostPointerCapture={() => {
                     inputRef.current.clutch = false;
                   }}
-                  className="touch-none border-[3px] border-black bg-[#FFD700] px-3.5 py-1.5 text-xs font-black uppercase text-black shadow-[3px_3px_0px_#000] active:translate-y-0.5"
+                  className="touch-none rounded-[2px] border border-amber bg-amber px-3.5 py-1.5 font-mono text-xs font-bold uppercase text-[#0D0C0A] active:translate-y-0.5"
                 >
                   PULL CLUTCH [Q]
                 </button>
@@ -1001,11 +1206,11 @@ export function RunnerView() {
 
           {/* STALLED PROMPT */}
           {hud.stalled && !hud.seizeActive && !hud.seizedHard && !hud.dying && (
-            <div className="absolute inset-x-4 bottom-3 z-20 flex flex-wrap items-center justify-between gap-2 border-[3px] border-black bg-orange-500 px-3 py-2 text-black shadow-[4px_4px_0px_#000]">
-              <div className="text-xs font-black uppercase">
+            <div className="absolute inset-x-4 bottom-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-orange-400 bg-orange-950/95 px-3 py-2 text-orange-100 backdrop-blur-sm">
+              <div className="font-mono text-xs font-bold uppercase">
                 {hud.seizeCooldownHot
-                  ? "CLUTCH SAVED! COASTING TO COOL DOWN…"
-                  : "ENGINE STALLED — TAP [R] TO KICKSTART!"}
+                  ? "CLUTCH SAVED — COASTING TO COOL DOWN…"
+                  : "ENGINE STALLED — TAP [R] TO KICKSTART"}
               </div>
               <button
                 type="button"
@@ -1013,7 +1218,7 @@ export function RunnerView() {
                   ensureAudio();
                   inputRef.current.kickstartPulse = true;
                 }}
-                className="border-2 border-black bg-black px-3 py-1 text-xs font-black uppercase text-[#FFD700]"
+                className="rounded-[2px] border border-amber bg-amber px-3 py-1 font-mono text-xs font-bold uppercase text-[#0D0C0A]"
               >
                 KICK [R]
               </button>
@@ -1022,39 +1227,35 @@ export function RunnerView() {
 
           {/* PAUSE OVERLAY */}
           {paused && (
-            <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-black/80 p-4 text-center backdrop-blur-sm">
-              <div
-                className="text-5xl tracking-wider text-[#FFD700]"
-                style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
-              >
+            <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-[#0D0C0A]/85 p-4 text-center backdrop-blur-sm">
+              <div className="font-display text-5xl font-extrabold uppercase tracking-wider text-amber">
                 PAUSED
               </div>
-              <p className="text-xs font-bold uppercase text-zinc-300">
-                {bike.nickname} • {pipeName} • Main Jet #{bike.tuning.mainJet}
+              <p className="font-mono text-xs uppercase text-ink-muted-dark">
+                {bike.nickname} · {pipeName} · Main Jet #{bike.tuning.mainJet}
               </p>
               <div className="flex flex-wrap justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => setPaused(false)}
-                  className="border-4 border-[#FFD700] bg-[#FFD700] px-6 py-2 text-sm font-black uppercase text-black shadow-[4px_4px_0px_0px_#FFF]"
+                  className="rounded-[2px] border-2 border-amber bg-amber px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-[#0D0C0A] hover:bg-amber-bright"
                 >
                   Resume Run
                 </button>
                 <button
                   type="button"
                   onClick={() => finishActiveRun("aborted")}
-                  className="border-2 border-zinc-600 bg-zinc-900 px-5 py-2 text-sm font-black uppercase text-zinc-200 hover:border-red-400 hover:text-red-300"
+                  className="rounded-[2px] border border-cream/25 bg-[#141210] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-cream hover:border-red-400 hover:text-red-300"
                 >
-                  End Run & Keep Cash
+                  End Run &amp; Keep Cash
                 </button>
               </div>
             </div>
           )}
         </div>
 
-        {/* Mobile Dual-Thumb Arcade Gamepad */}
-        <div className="grid shrink-0 grid-cols-12 gap-1.5 border-2 border-black bg-[#FFD700] p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-black md:hidden">
-          {/* Left Thumb: Big Up & Down Lane Pads */}
+        {/* Mobile Dark Tactile Dual-Thumb Arcade Gamepad */}
+        <div className="grid shrink-0 grid-cols-12 gap-1.5 rounded-[2px] border border-cream/15 bg-[#141210] p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-cream md:hidden">
           <div className="col-span-5 grid grid-cols-2 gap-1.5">
             <button
               type="button"
@@ -1062,12 +1263,12 @@ export function RunnerView() {
               onPointerDown={(e) => {
                 e.preventDefault();
                 ensureAudio();
-                inputRef.current.laneDir = -1;
+                if (!countdownActiveRef.current) inputRef.current.laneDir = -1;
               }}
               aria-label="Switch lane up"
-              className="flex min-h-[64px] touch-none flex-col items-center justify-center border-[3px] border-black bg-white px-2 py-2 text-xs font-black uppercase shadow-[2px_2px_0px_#000] active:translate-y-0.5 active:bg-zinc-200 active:shadow-none"
+              className="flex min-h-[62px] touch-none flex-col items-center justify-center rounded-[2px] border border-cream/20 bg-[#1B1916] px-2 py-2 font-mono text-xs font-bold uppercase active:translate-y-0.5 active:border-amber active:text-amber"
             >
-              <ArrowUp className="h-6 w-6" />
+              <ArrowUp className="h-5 w-5" />
               <span className="text-[10px]">UP</span>
             </button>
             <button
@@ -1076,17 +1277,16 @@ export function RunnerView() {
               onPointerDown={(e) => {
                 e.preventDefault();
                 ensureAudio();
-                inputRef.current.laneDir = 1;
+                if (!countdownActiveRef.current) inputRef.current.laneDir = 1;
               }}
               aria-label="Switch lane down"
-              className="flex min-h-[64px] touch-none flex-col items-center justify-center border-[3px] border-black bg-white px-2 py-2 text-xs font-black uppercase shadow-[2px_2px_0px_#000] active:translate-y-0.5 active:bg-zinc-200 active:shadow-none"
+              className="flex min-h-[62px] touch-none flex-col items-center justify-center rounded-[2px] border border-cream/20 bg-[#1B1916] px-2 py-2 font-mono text-xs font-bold uppercase active:translate-y-0.5 active:border-amber active:text-amber"
             >
-              <ArrowDown className="h-6 w-6" />
+              <ArrowDown className="h-5 w-5" />
               <span className="text-[10px]">DOWN</span>
             </button>
           </div>
 
-          {/* Center: Coast + Clutch (or Kick when stalled) */}
           <div className="col-span-3 flex flex-col gap-1">
             {hud.stalled && !hud.seizeActive && !hud.seizedHard ? (
               <button
@@ -1096,7 +1296,7 @@ export function RunnerView() {
                   ensureAudio();
                   inputRef.current.kickstartPulse = true;
                 }}
-                className="flex min-h-[30px] flex-1 animate-pulse touch-none items-center justify-center border-2 border-black bg-orange-500 px-1 text-[11px] font-black uppercase text-black"
+                className="flex min-h-[30px] flex-1 animate-pulse touch-none items-center justify-center rounded-[2px] border border-orange-400 bg-orange-500 px-1 font-mono text-[10px] font-bold uppercase text-[#0D0C0A]"
               >
                 KICK!
               </button>
@@ -1126,10 +1326,10 @@ export function RunnerView() {
                   inputRef.current.brake = false;
                   setPadState((s) => ({ ...s, brake: false }));
                 }}
-                className={`flex min-h-[30px] flex-1 touch-none items-center justify-center border-2 border-black px-1 text-[10px] font-black uppercase ${
+                className={`flex min-h-[30px] flex-1 touch-none items-center justify-center rounded-[2px] border px-1 font-mono text-[10px] font-bold uppercase ${
                   padState.brake
-                    ? "bg-zinc-800 text-white"
-                    : "bg-zinc-200 text-black"
+                    ? "border-cream/50 bg-cream text-[#0D0C0A]"
+                    : "border-cream/15 bg-[#0A0908] text-cream/85"
                 }`}
               >
                 COAST
@@ -1160,24 +1360,24 @@ export function RunnerView() {
                 inputRef.current.clutch = false;
                 setPadState((s) => ({ ...s, clutch: false }));
               }}
-              className={`flex min-h-[30px] flex-1 touch-none items-center justify-center border-2 border-black px-1 text-[10px] font-black uppercase ${
+              className={`flex min-h-[30px] flex-1 touch-none items-center justify-center rounded-[2px] border px-1 font-mono text-[10px] font-bold uppercase ${
                 padState.clutch
-                  ? "bg-orange-500 text-black"
+                  ? "border-orange-400 bg-orange-500 text-[#0D0C0A]"
                   : hud.seizeActive
-                    ? "animate-pulse bg-red-600 text-white"
-                    : "bg-cyan-300 text-black"
+                    ? "animate-pulse border-red-400 bg-red-600 text-white"
+                    : "border-cyan-500/50 bg-cyan-950/60 text-cyan-200"
               }`}
             >
               {hud.seizeActive ? "CLUTCH!" : "CLUTCH"}
             </button>
           </div>
 
-          {/* Right Thumb: Giant Hold/Tap Wheelie Pad */}
           <button
             type="button"
             onContextMenu={(e) => e.preventDefault()}
             onPointerDown={(e) => {
               ensureAudio();
+              if (countdownActiveRef.current) return;
               try {
                 e.currentTarget.setPointerCapture(e.pointerId);
               } catch {
@@ -1199,32 +1399,30 @@ export function RunnerView() {
               inputRef.current.wheelieHeld = false;
               setPadState((s) => ({ ...s, wheelie: false }));
             }}
-            className={`col-span-4 flex min-h-[64px] touch-none flex-col items-center justify-center border-[3px] border-black px-2 py-2 text-sm font-black uppercase shadow-[2px_2px_0px_#FFF] ${
+            className={`col-span-4 flex min-h-[62px] touch-none flex-col items-center justify-center rounded-[2px] border-2 px-2 py-2 font-mono text-xs font-bold uppercase ${
               padState.wheelie
-                ? "translate-y-0.5 bg-emerald-400 text-black shadow-none"
-                : "bg-black text-[#FFD700]"
+                ? "border-emerald-400 bg-emerald-400 text-[#0D0C0A]"
+                : "border-amber bg-amber text-[#0D0C0A]"
             }`}
           >
             <span className="leading-none">WHEELIE</span>
-            <span className="mt-1 text-[9px] font-bold opacity-80">
-              TAP / HOLD
-            </span>
+            <span className="mt-1 text-[9px] opacity-80">TAP / HOLD</span>
           </button>
         </div>
 
-        {/* Desktop Arcade Control Deck */}
-        <div className="hidden flex-wrap items-center justify-between gap-2 border-4 border-black bg-[#FFD700] p-2.5 text-black shadow-[4px_4px_0px_0px_#000] md:flex">
+        {/* Desktop Slim Dark Arcade Control Deck */}
+        <div className="hidden shrink-0 flex-wrap items-center justify-between gap-2 rounded-[2px] border border-cream/15 bg-[#141210] px-2.5 py-2 md:flex">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onContextMenu={(e) => e.preventDefault()}
               onPointerDown={() => {
                 ensureAudio();
-                inputRef.current.laneDir = -1;
+                if (!countdownActiveRef.current) inputRef.current.laneDir = -1;
               }}
-              className="inline-flex touch-none items-center gap-1 border-[3px] border-black bg-white px-3 py-2 text-xs font-black uppercase shadow-[3px_3px_0px_#000] active:translate-y-0.5"
+              className="inline-flex touch-none items-center gap-1 rounded-[2px] border border-cream/20 bg-[#1B1916] px-3 py-2 font-mono text-xs font-bold uppercase text-cream hover:border-amber hover:text-amber active:translate-y-0.5"
             >
-              <ArrowUp className="h-4 w-4" />
+              <ArrowUp className="h-3.5 w-3.5" />
               Up [W]
             </button>
             <button
@@ -1232,17 +1430,17 @@ export function RunnerView() {
               onContextMenu={(e) => e.preventDefault()}
               onPointerDown={() => {
                 ensureAudio();
-                inputRef.current.laneDir = 1;
+                if (!countdownActiveRef.current) inputRef.current.laneDir = 1;
               }}
-              className="inline-flex touch-none items-center gap-1 border-[3px] border-black bg-white px-3 py-2 text-xs font-black uppercase shadow-[3px_3px_0px_#000] active:translate-y-0.5"
+              className="inline-flex touch-none items-center gap-1 rounded-[2px] border border-cream/20 bg-[#1B1916] px-3 py-2 font-mono text-xs font-bold uppercase text-cream hover:border-amber hover:text-amber active:translate-y-0.5"
             >
-              <ArrowDown className="h-4 w-4" />
+              <ArrowDown className="h-3.5 w-3.5" />
               Down [S]
             </button>
           </div>
 
-          <div className="hidden text-center text-[11px] font-black uppercase tracking-wide lg:block">
-            W/S or ↑/↓ Switch Lanes • Space Hold/Tap Wheelie • Q Clutch Save • B Coast/Cool • R Kick • Esc Pause
+          <div className="hidden font-mono text-[10px] uppercase tracking-wider text-ink-muted-dark lg:block">
+            W/S Lanes · Space Wheelie · Q Clutch · B Coast · R Kick · Esc Pause
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -1264,7 +1462,7 @@ export function RunnerView() {
               onPointerCancel={() => {
                 inputRef.current.brake = false;
               }}
-              className="touch-none border-[3px] border-black bg-zinc-200 px-3 py-2 text-xs font-black uppercase shadow-[3px_3px_0px_#000] active:translate-y-0.5"
+              className="touch-none rounded-[2px] border border-cream/20 bg-[#1B1916] px-3 py-2 font-mono text-xs font-bold uppercase text-cream hover:border-cream/40 active:translate-y-0.5"
             >
               Coast [B]
             </button>
@@ -1286,7 +1484,11 @@ export function RunnerView() {
               onPointerCancel={() => {
                 inputRef.current.clutch = false;
               }}
-              className="touch-none border-[3px] border-black bg-cyan-300 px-3 py-2 text-xs font-black uppercase shadow-[3px_3px_0px_#000] active:translate-y-0.5"
+              className={`touch-none rounded-[2px] border px-3 py-2 font-mono text-xs font-bold uppercase active:translate-y-0.5 ${
+                hud.seizeActive
+                  ? "animate-pulse border-red-400 bg-red-600 text-white"
+                  : "border-cyan-500/50 bg-cyan-950/50 text-cyan-200 hover:border-cyan-400"
+              }`}
             >
               Clutch [Q]
             </button>
@@ -1295,6 +1497,7 @@ export function RunnerView() {
               onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 ensureAudio();
+                if (countdownActiveRef.current) return;
                 try {
                   e.currentTarget.setPointerCapture(e.pointerId);
                 } catch {
@@ -1312,7 +1515,7 @@ export function RunnerView() {
               onLostPointerCapture={() => {
                 inputRef.current.wheelieHeld = false;
               }}
-              className="touch-none border-[3px] border-black bg-black px-4 py-2 text-xs font-black uppercase text-[#FFD700] shadow-[3px_3px_0px_#FFF] active:translate-y-0.5"
+              className="touch-none rounded-[2px] border-2 border-amber bg-amber px-4 py-2 font-mono text-xs font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright active:translate-y-0.5"
             >
               WHEELIE [SPACE]
             </button>
@@ -1322,17 +1525,22 @@ export function RunnerView() {
     );
   }
 
-  // ── LOBBY + POST-RUN RESULTS + LEADERBOARD ──────────────────────────────
+  // ── ARCADE LAUNCH BAY LOBBY + POST-RUN RESULTS + LEADERBOARD ────────────
   const exhaustPart = getPartById(bike.parts.exhaust);
   const carbPart = getPartById(bike.parts.carburetor);
   const cylPart = getPartById(bike.parts.cylinder);
+  const bestDistanceM = save.runnerBestDistanceM ?? 0;
 
   const warnings: string[] = [];
   if (bike.tuning.killSwitchOn) {
-    warnings.push("Kill switch is OFF (KILLED) — your bike won't start on the line!");
+    warnings.push(
+      "Kill switch is OFF (KILLED) — your bike won't start on the line!",
+    );
   }
   if (!bike.tuning.hasPremixOil) {
-    warnings.push("No 2-stroke premix oil in the tank — it'll run dry and seize fast!");
+    warnings.push(
+      "No 2-stroke premix oil in the tank — it'll run dry and seize fast!",
+    );
   }
   if (
     bikeVerdict === "acting-up" &&
@@ -1345,286 +1553,329 @@ export function RunnerView() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Post-Run Summary & Leaderboard Submission Banner */}
-      {lastRunnerSummary && (() => {
-        const meta = endReasonMeta(lastRunnerSummary.endReason);
-        return (
-          <section
-            aria-label="Street Runner run summary"
-            className="border-4 border-[#FFD700] bg-zinc-950 shadow-[8px_8px_0px_0px_#000]"
-          >
-            <div className={`border-b-4 px-5 py-4 ${meta.bannerClass}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2
-                    className="text-3xl leading-none tracking-wider sm:text-4xl"
-                    style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
-                  >
-                    {meta.title}
-                  </h2>
-                  <p className="mt-1 text-xs font-bold opacity-90 sm:text-sm">
-                    {meta.subtitle}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <div className="text-[10px] font-black uppercase tracking-widest opacity-80">
-                    Final Score
+    <div className="space-y-5">
+      {/* Post-Run Summary & Instant Rematch Banner */}
+      {lastRunnerSummary &&
+        (() => {
+          const meta = endReasonMeta(lastRunnerSummary.endReason);
+          return (
+            <section
+              aria-label="Street Runner run summary"
+              className="overflow-hidden rounded-[2px] border-2 border-amber bg-[#141210]"
+            >
+              <div className={`border-b px-5 py-3.5 ${meta.bannerClass}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-3xl font-extrabold uppercase leading-none tracking-wide">
+                      {meta.title}
+                    </h2>
+                    <p className="mt-1 text-xs font-semibold opacity-90 sm:text-sm">
+                      {meta.subtitle}
+                    </p>
                   </div>
-                  <div
-                    className="text-3xl font-black tabular-nums"
-                    style={{ fontFamily: "var(--font-orbitron), Orbitron, monospace" }}
-                  >
-                    {lastRunnerSummary.score.toLocaleString()}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-4 p-5">
-              {(Boolean(lastRunnerSummary.cleanTuneBonus) ||
-                Boolean(lastRunnerSummary.isNewBestDistance)) && (
-                <div className="flex flex-wrap gap-2">
-                  {lastRunnerSummary.cleanTuneBonus && (
-                    <span className="border-2 border-emerald-400 bg-emerald-950/70 px-2.5 py-1 text-xs font-black uppercase text-emerald-200">
-                      CLEAN TUNE +25%
-                    </span>
-                  )}
-                  {lastRunnerSummary.isNewBestDistance && (
-                    <span className="border-2 border-[#FFD700] bg-[#FFD700]/15 px-2.5 py-1 text-xs font-black uppercase text-[#FFD700]">
-                      NEW BEST DISTANCE!
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {/* Key Stats Grid */}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-                {(() => {
-                  const engineTop =
-                    lastRunnerSummary.engineTopSpeedMph ??
-                    lastRunnerSummary.topSpeedMph;
-                  const turboNote =
-                    lastRunnerSummary.topSpeedMph > engineTop + 1
-                      ? `(${lastRunnerSummary.topSpeedMph} mph w/ Turbo)`
-                      : undefined;
-                  return [
-                    {
-                      label: "Distance",
-                      val: `${lastRunnerSummary.distanceM}m`,
-                      accent: "text-white",
-                    },
-                    {
-                      label: "Engine Top Speed",
-                      val: `${engineTop} mph`,
-                      sub: turboNote,
-                      accent: "text-[#FFD700]",
-                    },
-                    {
-                      label: "Max Combo",
-                      val: `x${lastRunnerSummary.maxCombo}`,
-                      accent: "text-cyan-300",
-                    },
-                    {
-                      label: "Wheelie Clears",
-                      val: String(lastRunnerSummary.wheelieClears),
-                      accent: "text-orange-300",
-                    },
-                    {
-                      label: "Cash Earned",
-                      val: `+$${lastRunnerSummary.cashEarned}`,
-                      accent: "text-emerald-400",
-                    },
-                    {
-                      label: "Street Rep",
-                      val: `+${lastRunnerSummary.repEarned} REP`,
-                      accent: "text-cyan-400",
-                    },
-                  ].map((s) => (
+                  <div className="text-right">
+                    <div className="font-mono text-[10px] font-bold uppercase tracking-widest opacity-80">
+                      Final Score
+                    </div>
                     <div
-                      key={s.label}
-                      className="border-2 border-zinc-800 bg-black p-2.5"
+                      className="text-3xl font-bold tabular-nums"
+                      style={{
+                        fontFamily: "var(--font-orbitron), Orbitron, monospace",
+                      }}
                     >
-                      <div className="text-[10px] font-black uppercase text-zinc-500">
-                        {s.label}
-                      </div>
-                      <div
-                        className={`mt-1 text-base font-black tabular-nums ${s.accent}`}
-                        style={{
-                          fontFamily: "var(--font-orbitron), Orbitron, monospace",
-                        }}
-                      >
-                        {s.val}
-                      </div>
-                      {"sub" in s && s.sub && (
-                        <div className="mt-0.5 text-[10px] font-bold text-zinc-400">
-                          {s.sub}
-                        </div>
-                      )}
+                      {lastRunnerSummary.score.toLocaleString()}
                     </div>
-                  ));
-                })()}
-              </div>
-
-              {/* Mechanical Observations */}
-              {lastRunnerSummary.notes.length > 0 && (
-                <div className="border-2 border-zinc-800 bg-black p-3">
-                  <div className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-[#FFD700]">
-                    Street Mechanical Notes ({lastRunnerSummary.bikeNickname})
                   </div>
-                  <ul className="space-y-1 text-xs text-zinc-200">
-                    {lastRunnerSummary.notes.map((n, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FFD700]" />
-                        <span>{n}</span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
-              )}
-
-              {/* Submit to Global Leaderboard */}
-              {lastRunnerSummary.score > 0 && (
-                <div className="border-2 border-zinc-800 bg-black p-3.5">
-                  {submittedRank !== null ? (
-                    <div className="flex items-center justify-between gap-2 text-sm font-black text-emerald-400">
-                      <span className="inline-flex items-center gap-2">
-                        <Trophy className="h-4 w-4 text-[#FFD700]" />
-                        Posted to East Bay Leaderboard — Ranked #{submittedRank}!
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowLeaderboard(true)}
-                        className="border border-emerald-400 px-2.5 py-1 text-[11px] uppercase text-emerald-200 hover:bg-emerald-950"
-                      >
-                        View Board
-                      </button>
-                    </div>
-                  ) : (
-                    <form
-                      onSubmit={(e) => void handleSubmitScore(e)}
-                      className="flex flex-wrap items-center gap-2"
-                    >
-                      <label htmlFor="runner-lb-name" className="sr-only">
-                        Rider name for global leaderboard
-                      </label>
-                      <input
-                        id="runner-lb-name"
-                        type="text"
-                        maxLength={30}
-                        value={riderName}
-                        onChange={(e) => setRiderName(e.target.value)}
-                        placeholder="Enter rider tag for global leaderboard…"
-                        className="min-w-[200px] flex-1 border-2 border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-bold text-white placeholder:text-zinc-500 focus:border-[#FFD700] focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="inline-flex items-center gap-1.5 border-2 border-[#FFD700] bg-[#FFD700] px-4 py-2 text-xs font-black uppercase text-black hover:bg-yellow-300 disabled:opacity-50"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        {submitting ? "Posting…" : "Post Score"}
-                      </button>
-                      {submitError && (
-                        <p className="w-full text-xs font-bold text-red-400">
-                          {submitError}
-                        </p>
-                      )}
-                    </form>
-                  )}
-                </div>
-              )}
-
-              {/* Post-Run CTAs */}
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={startRun}
-                  className="inline-flex items-center gap-2 border-4 border-[#FFD700] bg-[#FFD700] px-6 py-2.5 text-xl tracking-wider text-black shadow-[4px_4px_0px_0px_#FFF] hover:bg-yellow-300"
-                  style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
-                >
-                  <RotateCcw className="h-5 w-5" />
-                  SEND IT AGAIN
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    dismissRunnerSummary();
-                    setPhase("GARAGE");
-                  }}
-                  className="inline-flex items-center gap-2 border-2 border-zinc-600 bg-zinc-900 px-5 py-2.5 text-xs font-black uppercase text-white hover:border-[#FFD700] hover:text-[#FFD700]"
-                >
-                  <Wrench className="h-4 w-4" />
-                  Back to Garage Workbench
-                </button>
               </div>
-            </div>
-          </section>
-        );
-      })()}
 
-      {/* Runner Hero & Active Bike Launchpad */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-4 border-4 border-[#FFD700] bg-zinc-950 p-5 shadow-[6px_6px_0px_0px_#000] lg:col-span-7">
+              <div className="space-y-4 p-5">
+                {(Boolean(lastRunnerSummary.cleanTuneBonus) ||
+                  Boolean(lastRunnerSummary.isNewBestDistance)) && (
+                  <div className="flex flex-wrap gap-2">
+                    {lastRunnerSummary.cleanTuneBonus && (
+                      <span className="rounded-[2px] border border-emerald-400/70 bg-emerald-950/60 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-emerald-200">
+                        CLEAN TUNE +25%
+                      </span>
+                    )}
+                    {lastRunnerSummary.isNewBestDistance && (
+                      <span className="rounded-[2px] border border-amber bg-amber/15 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-amber">
+                        NEW BEST DISTANCE!
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Key Stats Grid */}
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                  {(() => {
+                    const engineTop =
+                      lastRunnerSummary.engineTopSpeedMph ??
+                      lastRunnerSummary.topSpeedMph;
+                    const turboNote =
+                      lastRunnerSummary.topSpeedMph > engineTop + 1
+                        ? `(${lastRunnerSummary.topSpeedMph} mph w/ Turbo)`
+                        : undefined;
+                    return [
+                      {
+                        label: "Distance",
+                        val: `${lastRunnerSummary.distanceM}m`,
+                        accent: "text-cream",
+                      },
+                      {
+                        label: "Top Speed",
+                        val: `${engineTop} mph`,
+                        sub: turboNote,
+                        accent: "text-amber",
+                      },
+                      {
+                        label: "Max Combo",
+                        val: `x${lastRunnerSummary.maxCombo}`,
+                        accent: "text-cyan-300",
+                      },
+                      {
+                        label: "Wheelies",
+                        val: String(lastRunnerSummary.wheelieClears),
+                        accent: "text-orange-300",
+                      },
+                      {
+                        label: "Cash",
+                        val: `+$${lastRunnerSummary.cashEarned}`,
+                        accent: "text-emerald-400",
+                      },
+                      {
+                        label: "Rep",
+                        val: `+${lastRunnerSummary.repEarned} REP`,
+                        accent: "text-cyan-300",
+                      },
+                    ].map((s) => (
+                      <div
+                        key={s.label}
+                        className="rounded-[2px] border border-cream/10 bg-[#0A0908] p-2.5"
+                      >
+                        <div className="font-mono text-[10px] font-bold uppercase text-ink-muted-dark">
+                          {s.label}
+                        </div>
+                        <div
+                          className={`mt-1 text-base font-bold tabular-nums ${s.accent}`}
+                          style={{
+                            fontFamily:
+                              "var(--font-orbitron), Orbitron, monospace",
+                          }}
+                        >
+                          {s.val}
+                        </div>
+                        {"sub" in s && s.sub && (
+                          <div className="mt-0.5 font-mono text-[10px] text-ink-muted-dark">
+                            {s.sub}
+                          </div>
+                        )}
+                      </div>
+                    ));
+                  })()}
+                </div>
+
+                {/* Mechanical Observations */}
+                {lastRunnerSummary.notes.length > 0 && (
+                  <div className="rounded-[2px] border border-cream/10 bg-[#0A0908] p-3">
+                    <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber">
+                      Street Telemetry Notes ({lastRunnerSummary.bikeNickname})
+                    </div>
+                    <ul className="space-y-1 text-xs text-cream/85">
+                      {lastRunnerSummary.notes.map((n, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber" />
+                          <span>{n}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Submit to Global Leaderboard */}
+                {lastRunnerSummary.score > 0 && (
+                  <div className="rounded-[2px] border border-cream/10 bg-[#0A0908] p-3">
+                    {submittedRank !== null ? (
+                      <div className="flex items-center justify-between gap-2 font-mono text-xs font-bold text-emerald-400">
+                        <span className="inline-flex items-center gap-2">
+                          <Trophy className="h-4 w-4 text-amber" />
+                          Posted to East Bay Leaderboard — Ranked #
+                          {submittedRank}!
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowLeaderboard(true)}
+                          className="rounded-[2px] border border-emerald-400/60 px-2.5 py-1 text-[10px] uppercase text-emerald-200 hover:bg-emerald-950"
+                        >
+                          View Board
+                        </button>
+                      </div>
+                    ) : (
+                      <form
+                        onSubmit={(e) => void handleSubmitScore(e)}
+                        className="flex flex-wrap items-center gap-2"
+                      >
+                        <label htmlFor="runner-lb-name" className="sr-only">
+                          Rider name for global leaderboard
+                        </label>
+                        <input
+                          id="runner-lb-name"
+                          type="text"
+                          maxLength={30}
+                          value={riderName}
+                          onChange={(e) => setRiderName(e.target.value)}
+                          placeholder="Enter rider tag for global leaderboard…"
+                          className="min-w-[200px] flex-1 rounded-[2px] border border-cream/20 bg-[#141210] px-3 py-2 font-mono text-xs text-cream placeholder:text-ink-muted-dark focus:border-amber focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={submitting}
+                          className="inline-flex items-center gap-1.5 rounded-[2px] border border-amber bg-amber px-4 py-2 font-mono text-xs font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright disabled:opacity-50"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          {submitting ? "Posting…" : "Post Score"}
+                        </button>
+                        {submitError && (
+                          <p className="w-full font-mono text-xs text-red-400">
+                            {submitError}
+                          </p>
+                        )}
+                      </form>
+                    )}
+                  </div>
+                )}
+
+                {/* Post-Run CTAs */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={startRun}
+                    className="inline-flex items-center gap-2 rounded-[2px] border-2 border-amber bg-amber px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#0D0C0A] hover:bg-amber-bright"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Send It Again [R]
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dismissRunnerSummary();
+                      setPhase("GARAGE");
+                    }}
+                    className="inline-flex items-center gap-2 rounded-[2px] border border-cream/20 bg-[#0A0908] px-4 py-2.5 font-mono text-xs font-bold uppercase text-cream hover:border-amber hover:text-amber"
+                  >
+                    <Wrench className="h-4 w-4 text-amber" />
+                    Back to Garage
+                  </button>
+                </div>
+              </div>
+            </section>
+          );
+        })()}
+
+      {/* Arcade Launch Bay */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div className="space-y-4 rounded-[2px] border border-cream/15 bg-[#141210] p-5 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 border-2 border-[#FFD700] bg-[#FFD700] px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-black">
-              <Flame className="h-3.5 w-3.5" />
-              ENDLESS ARCADE MODE
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-amber/40 bg-amber/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-amber">
+                <Flame className="h-3 w-3" />
+                Endless Arcade
+              </span>
+              {bestDistanceM > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-[2px] border border-cream/15 bg-[#0A0908] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-cream/85 tabular-nums">
+                  <Trophy className="h-3 w-3 text-amber" />
+                  Best: {bestDistanceM}m
+                </span>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => setShowLeaderboard((v) => !v)}
-              className="inline-flex items-center gap-1.5 border-2 border-zinc-700 bg-black px-3 py-1 text-xs font-black uppercase text-zinc-200 hover:border-[#FFD700] hover:text-[#FFD700]"
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-cream/20 bg-[#0A0908] px-3 py-1 font-mono text-[11px] font-bold uppercase text-cream/90 transition-colors hover:border-amber hover:text-amber"
             >
-              <Trophy className="h-3.5 w-3.5 text-[#FFD700]" />
-              {showLeaderboard ? "Hide Leaderboard" : "Global Leaderboard"}
+              <Trophy className="h-3.5 w-3.5 text-amber" />
+              {showLeaderboard ? "Hide Leaderboard" : "Leaderboard"}
             </button>
           </div>
 
           <div>
-            <h2
-              className="text-4xl leading-none tracking-wider text-[#FFD700] sm:text-5xl"
-              style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
-            >
-              EAST BAY STREET RUNNER
+            <h2 className="font-display text-4xl font-extrabold uppercase leading-none tracking-wide text-cream sm:text-5xl">
+              Oakland Street Runner
             </h2>
-            <p className="mt-2 text-sm text-zinc-300">
-              Take your actual garage build straight into 3-lane Oakland traffic. Dodge cars,
-              pop wheelies over potholes &amp; dogs, hit Treatland / 1977 / Myron&apos;s boost
-              arches, stack garage cash &amp; rep, and climb the global leaderboard — powered by
-              your bike&apos;s <strong className="text-white">real 2-stroke tune</strong>.
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted-dark">
+              Take your actual garage build into 3-lane Oakland traffic. Dodge
+              cars, wheelie over potholes &amp; dogs, hit Treatland / 1977 /
+              Myron&apos;s arches, and stack cash &amp; rep — powered by your
+              bike&apos;s <strong className="text-cream">real 2-stroke tune</strong>.
             </p>
           </div>
 
-          {/* Active Bike Spec Strip */}
-          <div className="border-2 border-zinc-800 bg-black p-3.5">
+          {/* Active Bike Launchpad Spec Card + Build Telemetry */}
+          <div className="space-y-3 rounded-[2px] border border-cream/15 bg-[#0A0908] p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span
-                  className="h-4 w-4 border-2 border-white"
+                  className="h-4 w-4 rounded-[2px] border border-cream/60"
                   style={{ backgroundColor: bike.colorHex }}
                 />
                 <div>
-                  <div className="text-sm font-black uppercase text-white">
+                  <div className="font-mono text-xs font-bold uppercase text-cream">
                     {bike.nickname}
                   </div>
-                  <div className="text-[11px] font-bold text-zinc-400">
-                    {MAKE_NAMES[bike.make]} • Main Jet #{bike.tuning.mainJet}
+                  <div className="font-mono text-[10px] text-ink-muted-dark">
+                    {MAKE_NAMES[bike.make]} · Main Jet #{bike.tuning.mainJet}
                   </div>
                 </div>
               </div>
-              <div className="text-right text-[11px] font-bold text-zinc-400">
-                <div>{cylPart?.name ?? "Stock 50cc"}</div>
+              <div className="text-right font-mono text-[10px] text-ink-muted-dark">
+                <div className="text-cream/85">{cylPart?.name ?? "Stock 50cc"}</div>
                 <div>
-                  {exhaustPart?.name ?? "Stock Pipe"} • {carbPart?.name ?? "Bing 12mm"}
+                  {exhaustPart?.name ?? "Stock Pipe"} ·{" "}
+                  {carbPart?.name ?? "Bing 12mm"}
                 </div>
               </div>
             </div>
+
+            <div className="grid grid-cols-4 gap-2 border-t border-cream/10 pt-2.5">
+              {(
+                [
+                  { label: "Speed", val: buildStats.speed, cls: "bg-amber" },
+                  { label: "Torque", val: buildStats.torque, cls: "bg-cyan-400" },
+                  {
+                    label: "Cooling",
+                    val: buildStats.cooling,
+                    cls:
+                      buildStats.cooling < 45 ? "bg-red-500" : "bg-emerald-400",
+                  },
+                  {
+                    label: "Reliab.",
+                    val: buildStats.reliability,
+                    cls:
+                      buildStats.reliability < 45 ? "bg-red-500" : "bg-cream",
+                  },
+                ] as const
+              ).map((stat) => (
+                <div key={stat.label}>
+                  <div className="flex justify-between font-mono text-[9px] font-bold uppercase text-ink-muted-dark">
+                    <span>{stat.label}</span>
+                    <span className="text-cream/90 tabular-nums">
+                      {stat.val}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-[1px] bg-cream/10">
+                    <div
+                      className={`h-full ${stat.cls}`}
+                      style={{ width: `${stat.val}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
-          {/* Readiness / Tune Banner (derived purely from road-tested verdict) */}
+          {/* Readiness / Tune Banner */}
           {warnings.length > 0 ? (
-            <div className="space-y-1.5 border-2 border-orange-500 bg-orange-950/50 p-3 text-xs font-bold text-orange-100">
+            <div className="space-y-1.5 rounded-[2px] border border-orange-500/70 bg-orange-950/35 p-3 text-xs text-orange-100">
               {warnings.map((w, i) => (
                 <div key={i} className="flex items-start gap-2">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-400" />
@@ -1633,88 +1884,97 @@ export function RunnerView() {
               ))}
             </div>
           ) : bikeVerdict === "untested" ? (
-            <div className="flex items-center gap-2 border-2 border-cyan-500/70 bg-cyan-950/40 p-3 text-xs font-bold text-cyan-200">
+            <div className="flex items-center gap-2 rounded-[2px] border border-cyan-500/40 bg-cyan-950/25 p-3 text-xs text-cyan-200">
               <Gauge className="h-4 w-4 shrink-0 text-cyan-400" />
               <span>
-                Untested setup — send it down the avenue to see how this build pulls under load!
+                Untested setup — launch onto the avenue to see how this build
+                pulls under load.
               </span>
             </div>
           ) : (
-            <div className="flex items-center gap-2 border-2 border-emerald-500/70 bg-emerald-950/40 p-3 text-xs font-bold text-emerald-200">
+            <div className="flex items-center gap-2 rounded-[2px] border border-emerald-500/40 bg-emerald-950/25 p-3 text-xs text-emerald-200">
               <Gauge className="h-4 w-4 shrink-0 text-emerald-400" />
               <span>
-                Ran clean on last road test — full speed, crisp wheelies, and clean 2-stroke power ready for traffic!
+                Ran clean on last road test — full speed, crisp wheelies, and
+                clean 2-stroke power ready for traffic.
               </span>
             </div>
           )}
 
-          {/* Launch Buttons */}
+          {/* Launch CTA */}
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
               onClick={startRun}
-              className="inline-flex flex-1 items-center justify-center gap-2 border-4 border-[#FFD700] bg-[#FFD700] px-6 py-3.5 text-2xl tracking-wider text-black shadow-[5px_5px_0px_0px_#FFF] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-yellow-300"
-              style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
+              className="inline-flex flex-1 items-center justify-center gap-2.5 rounded-[2px] border-2 border-amber bg-amber px-6 py-3.5 font-mono text-sm font-bold uppercase tracking-[0.16em] text-[#0D0C0A] transition-colors hover:bg-amber-bright"
             >
-              <Play className="h-6 w-6 fill-black" />
-              SEND IT — START RUN
+              <Play className="h-4 w-4 fill-current" />
+              Send It — Start Run
             </button>
             <button
               type="button"
               onClick={() => setPhase("GARAGE")}
-              className="inline-flex items-center gap-2 border-2 border-zinc-700 bg-black px-4 py-3.5 text-xs font-black uppercase text-zinc-200 hover:border-[#FFD700] hover:text-[#FFD700]"
+              className="inline-flex items-center gap-2 rounded-[2px] border border-cream/20 bg-[#0A0908] px-4 py-3.5 font-mono text-xs font-bold uppercase text-cream hover:border-amber hover:text-amber"
             >
-              <Wrench className="h-4 w-4" />
-              Tune in Garage
+              <Wrench className="h-4 w-4 text-amber" />
+              Tune
             </button>
           </div>
         </div>
 
         {/* How Tune Affects Runner Mode + Controls Card */}
-        <div className="space-y-4 border-4 border-zinc-800 bg-zinc-950 p-5 shadow-[6px_6px_0px_0px_#000] lg:col-span-5">
-          <h3
-            className="text-2xl tracking-wider text-[#FFD700]"
-            style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
-          >
-            WHY YOUR TUNE MATTERS
+        <div className="space-y-4 rounded-[2px] border border-cream/15 bg-[#141210] p-5 lg:col-span-5">
+          <h3 className="font-mono text-xs font-bold uppercase tracking-[0.16em] text-amber">
+            Why Your Tune Matters
           </h3>
-          <ul className="space-y-2 text-xs text-zinc-300">
-            <li className="border-l-2 border-[#FFD700] pl-2.5">
-              <strong className="text-white">Real 2-Stroke Physics:</strong> Untuned bikes
-              four-stroke, lose top speed, bog on wheelies, slip clutches, or seize if too lean.
+          <ul className="space-y-2.5 text-xs leading-relaxed text-ink-muted-dark">
+            <li className="border-l-2 border-amber pl-3">
+              <strong className="text-cream">Real 2-Stroke Physics:</strong>{" "}
+              Untuned bikes four-stroke, lose top speed, bog on wheelies, slip
+              clutches, or seize if too lean.
             </li>
-            <li className="border-l-2 border-cyan-400 pl-2.5">
-              <strong className="text-white">Upgrades = Higher Scores:</strong> Pipes, 15mm
-              carbs, and 70cc kits push faster speeds &amp; longer wheelies for bigger x4 combos.
+            <li className="border-l-2 border-cyan-400 pl-3">
+              <strong className="text-cream">Upgrades = Higher Scores:</strong>{" "}
+              Pipes, 15mm carbs, and 70cc kits push faster speeds &amp; longer
+              wheelies for bigger x4 combos.
             </li>
-            <li className="border-l-2 border-emerald-400 pl-2.5">
-              <strong className="text-white">Shop Arches:</strong> Pass{" "}
-              <span className="text-[#FFD700]">Treatland</span> (Turbo),{" "}
-              <span className="text-emerald-400">1977 Mopeds</span> (+1 HP &amp; CHT cool), and{" "}
-              <span className="text-cyan-300">Myron&apos;s</span> (Part Magnet).
+            <li className="border-l-2 border-emerald-400 pl-3">
+              <strong className="text-cream">Shop Arches:</strong> Pass{" "}
+              <span className="text-amber">Treatland</span> (Turbo),{" "}
+              <span className="text-emerald-400">1977 Mopeds</span> (+1 HP &amp;
+              CHT cool), and <span className="text-cyan-300">Myron&apos;s</span>{" "}
+              (Part Magnet).
             </li>
           </ul>
 
-          <div className="border-t-2 border-zinc-800 pt-3">
-            <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-zinc-400">
+          <div className="border-t border-cream/15 pt-3.5">
+            <div className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted-dark">
               Controls (Keyboard + Touch Swipe)
             </div>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="border border-zinc-800 bg-black p-2">
-                <span className="font-black text-[#FFD700]">W / S or ↑ / ↓</span>
-                <div className="text-zinc-400">Switch 3 lanes</div>
+            <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
+              <div className="rounded-[2px] border border-cream/10 bg-[#0A0908] p-2">
+                <span className="font-bold text-amber">W / S · ↑ / ↓</span>
+                <div className="mt-0.5 text-[10px] text-ink-muted-dark">
+                  Switch 3 lanes
+                </div>
               </div>
-              <div className="border border-zinc-800 bg-black p-2">
-                <span className="font-black text-[#FFD700]">SPACE / D / →</span>
-                <div className="text-zinc-400">Wheelie ground hazards</div>
+              <div className="rounded-[2px] border border-cream/10 bg-[#0A0908] p-2">
+                <span className="font-bold text-amber">SPACE / D / →</span>
+                <div className="mt-0.5 text-[10px] text-ink-muted-dark">
+                  Wheelie hazards
+                </div>
               </div>
-              <div className="border border-zinc-800 bg-black p-2">
-                <span className="font-black text-cyan-300">Q (CLUTCH)</span>
-                <div className="text-zinc-400">Save a seizing top end</div>
+              <div className="rounded-[2px] border border-cream/10 bg-[#0A0908] p-2">
+                <span className="font-bold text-cyan-300">Q (CLUTCH)</span>
+                <div className="mt-0.5 text-[10px] text-ink-muted-dark">
+                  Save seizing top end
+                </div>
               </div>
-              <div className="border border-zinc-800 bg-black p-2">
-                <span className="font-black text-orange-300">B / R</span>
-                <div className="text-zinc-400">Coast to cool / Kickstart</div>
+              <div className="rounded-[2px] border border-cream/10 bg-[#0A0908] p-2">
+                <span className="font-bold text-orange-300">B / R</span>
+                <div className="mt-0.5 text-[10px] text-ink-muted-dark">
+                  Coast cool / Kick
+                </div>
               </div>
             </div>
           </div>

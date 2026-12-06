@@ -77,7 +77,7 @@ function describeStallReason(
     case "plug-chop":
       return "PLUG CHOP COMPLETE — COASTED CLEANLY TO THE CURB!";
     case "kill-switch":
-      return "KILL SWITCH CUT — Cut ignition below wide-open throttle — kick it [R] to fire back up, or hold [K] at full throttle for a true plug chop.";
+      return "KILL SWITCH CUT — Kick [R] to fire back up, or hold [K] at WOT for a true plug chop.";
     default:
       return "ENGINE STALLED — KICKSTART IT OR HEAD BACK TO THE GARAGE.";
   }
@@ -273,7 +273,7 @@ export function RideView() {
     const handleResize = () => {
       if (stage) {
         const rect = stage.getBoundingClientRect();
-        renderer.resize(rect.width, canvas.clientHeight || rect.height);
+        renderer.resize(rect.width, rect.height);
       } else {
         renderer.resize();
       }
@@ -284,10 +284,7 @@ export function RideView() {
       resizeObserver = new ResizeObserver((entries) => {
         const entry = entries[0];
         if (entry) {
-          renderer.resize(
-            entry.contentRect.width,
-            canvas.clientHeight || entry.contentRect.height,
-          );
+          renderer.resize(entry.contentRect.width, entry.contentRect.height);
         } else {
           handleResize();
         }
@@ -315,7 +312,6 @@ export function RideView() {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
-      // Smoothly ramp throttle 0..1 when held or WOT-locked
       const throttleActive =
         heldRef.current.throttleHeld || heldRef.current.throttleLocked;
       const targetThrottle = throttleActive ? 1 : 0;
@@ -406,14 +402,13 @@ export function RideView() {
     [syncControlInput],
   );
 
-  // Clear held controls when ride ends
   useEffect(() => {
     if (!ride?.active) {
       resetHeldControls(true);
     }
   }, [ride?.active, resetHeldControls]);
 
-  // Keyboard controls (ignoring inputs & aria-modal dialogs, clearing held keys on modal/unmount)
+  // Keyboard controls
   useEffect(() => {
     const hasOpenModal = () =>
       Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
@@ -574,7 +569,6 @@ export function RideView() {
     unlockAudio();
     if (control === "throttle") {
       heldRef.current.throttleHeld = pressed;
-      // Pressing throttle while WOT-locked releases lock cleanly on release
       if (!pressed && heldRef.current.throttleLocked) {
         heldRef.current.throttleLocked = false;
         setTouchState((s) => ({
@@ -595,7 +589,6 @@ export function RideView() {
       syncControlInput(true);
     } else if (control === "killSwitch") {
       heldRef.current.killSwitch = pressed;
-      // After releasing a WOT plug chop, also drop WOT lock so the bike coasts cleanly to the curb
       if (!pressed && heldRef.current.throttleLocked) {
         heldRef.current.throttleLocked = false;
         setTouchState((s) => ({
@@ -684,8 +677,8 @@ export function RideView() {
 
   if (!ride) {
     return (
-      <div className="flex min-h-[420px] items-center justify-center border-4 border-black bg-zinc-950 p-6 text-[#FFD700] shadow-[6px_6px_0px_#000]">
-        <p className="text-lg font-black uppercase tracking-wide">
+      <div className="flex h-full min-h-[380px] items-center justify-center rounded-[2px] border border-cream/15 bg-[#141210] p-6 text-amber">
+        <p className="font-mono text-sm font-bold uppercase tracking-widest">
           Rolling moped onto the street...
         </p>
       </div>
@@ -722,73 +715,70 @@ export function RideView() {
   return (
     <div
       onPointerDown={unlockAudio}
-      className="flex h-full w-full min-w-0 flex-col gap-1.5 p-1.5 select-none md:h-auto md:gap-3 md:p-0"
+      className="flex h-full w-full min-w-0 flex-col gap-1.5 select-none p-1.5 md:gap-2 md:p-0"
     >
-      {/* Mobile Ultra-Compact Top Telemetry Bar */}
-      <div className="flex shrink-0 items-center justify-between gap-1.5 border-2 border-[#FFD700] bg-zinc-950 px-2 py-1.5 text-white md:hidden">
-        {/* Speed + Grade */}
+      {/* Mobile Compact Top Telemetry Strip */}
+      <div className="flex shrink-0 items-center justify-between gap-1.5 rounded-[2px] border border-cream/15 bg-[#141210] px-2 py-1.5 text-cream md:hidden">
         <div className="flex items-center gap-1.5">
-          <div className="flex items-baseline gap-0.5 border border-zinc-700 bg-black px-2 py-0.5">
+          <div className="flex items-baseline gap-0.5 rounded-[2px] border border-cream/15 bg-[#0A0908] px-2 py-0.5">
             <span
-              className={`text-lg font-black leading-none tabular-nums ${
-                ride.powerbandActive ? "text-[#FFD700]" : "text-white"
+              className={`text-lg font-bold leading-none tabular-nums ${
+                ride.powerbandActive ? "text-amber" : "text-cream"
               }`}
               style={{ fontFamily: "var(--font-orbitron), Orbitron, monospace" }}
             >
               {Math.round(ride.speedMph)}
             </span>
-            <span className="text-[9px] font-black uppercase text-zinc-400">
+            <span className="font-mono text-[9px] font-bold uppercase text-ink-muted-dark">
               MPH
             </span>
           </div>
           <span
-            className={`px-1.5 py-0.5 text-[10px] font-black uppercase tabular-nums ${
+            className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tabular-nums ${
               ride.gradePct >= 6
-                ? "bg-orange-500 text-black"
+                ? "bg-amber text-[#0D0C0A]"
                 : ride.gradePct <= -3
-                  ? "bg-cyan-400 text-black"
-                  : "bg-zinc-800 text-zinc-300"
+                  ? "bg-cyan-400 text-[#0D0C0A]"
+                  : "bg-[#1B1916] text-cream/80"
             }`}
           >
             {ride.gradePct > 0 ? `+${ride.gradePct}` : ride.gradePct}%
           </span>
           {ride.hasChtGauge && (
             <span
-              className={`border px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+              className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
                 ride.chtC >= 205
-                  ? "border-red-500 bg-red-950 text-red-200"
+                  ? "border-red-500/80 bg-red-950/70 text-red-200"
                   : ride.chtC >= 175
-                    ? "border-orange-500 bg-orange-950/60 text-orange-300"
-                    : "border-zinc-700 bg-black text-emerald-300"
+                    ? "border-amber/70 bg-amber/15 text-amber"
+                    : "border-cream/15 bg-[#0A0908] text-emerald-300"
               }`}
             >
               {Math.round(ride.chtC)}°C
             </span>
           )}
           {ride.hasTach && !ride.hasChtGauge && (
-            <span className="border border-zinc-700 bg-black px-1.5 py-0.5 text-[10px] font-black text-cyan-300 tabular-nums">
+            <span className="rounded-[2px] border border-cream/15 bg-[#0A0908] px-1.5 py-0.5 font-mono text-[10px] font-bold text-cyan-300 tabular-nums">
               {(ride.rpm / 1000).toFixed(1)}k
             </span>
           )}
         </div>
 
-        {/* Mini Route Progress */}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1">
-          <div className="flex items-center justify-between gap-1 text-[9px] font-black uppercase">
-            <span className="truncate text-[#FFD700]">{ride.routeName}</span>
-            <span className="shrink-0 text-zinc-300 tabular-nums">
+          <div className="flex items-center justify-between gap-1 font-mono text-[9px] font-bold uppercase">
+            <span className="truncate text-amber">{ride.routeName}</span>
+            <span className="shrink-0 text-cream/75 tabular-nums">
               {Math.round(progressPct)}%
             </span>
           </div>
-          <div className="h-2 w-full overflow-hidden border border-black bg-zinc-800">
+          <div className="h-1.5 w-full overflow-hidden rounded-[1px] bg-cream/15">
             <div
-              className="h-full bg-[#FFD700] transition-all duration-150"
+              className="h-full bg-amber transition-all duration-150"
               style={{ width: `${progressPct}%` }}
             />
           </div>
         </div>
 
-        {/* Audio & Exit */}
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
@@ -797,12 +787,12 @@ export function RideView() {
               handleToggleMute();
             }}
             aria-label={isMuted ? "Unmute audio" : "Mute audio"}
-            className="flex h-8 w-8 items-center justify-center border-2 border-zinc-700 bg-black text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-[2px] border border-cream/15 bg-[#0A0908] text-cream"
           >
             {isMuted ? (
               <VolumeX className="h-3.5 w-3.5 text-red-400" />
             ) : (
-              <Volume2 className="h-3.5 w-3.5 text-[#FFD700]" />
+              <Volume2 className="h-3.5 w-3.5 text-amber" />
             )}
           </button>
           <button
@@ -812,115 +802,18 @@ export function RideView() {
               abortRideToGarage();
             }}
             aria-label="Back to Garage"
-            className="flex h-8 items-center gap-1 border-2 border-black bg-zinc-200 px-2 text-[10px] font-black uppercase text-black"
+            className="flex h-8 items-center gap-1 rounded-[2px] border border-cream/20 bg-[#1B1916] px-2 font-mono text-[10px] font-bold uppercase text-cream"
           >
-            <Wrench className="h-3.5 w-3.5" />
+            <Wrench className="h-3.5 w-3.5 text-amber" />
             <span>Exit</span>
           </button>
         </div>
       </div>
 
-      {/* Desktop Top Route & Telemetry Bar */}
-      <div className="hidden min-w-0 flex-wrap items-center justify-between gap-2 border-4 border-black bg-zinc-950 px-3 py-2.5 text-white shadow-[5px_5px_0px_#000] md:flex">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="border-2 border-black bg-[#FFD700] px-2.5 py-0.5 text-xs font-black uppercase tracking-wider text-black">
-            {ride.routeName}
-          </span>
-          {ride.landmark && (
-            <span className="inline-flex items-center gap-1 border-2 border-zinc-700 bg-zinc-900 px-2 py-0.5 text-xs font-bold text-cyan-300">
-              <MapPin className="h-3.5 w-3.5" />
-              {ride.landmark}
-            </span>
-          )}
-          <span
-            className={`border-2 border-black px-2 py-0.5 text-xs font-black uppercase ${
-              ride.gradePct >= 6
-                ? "bg-orange-500 text-black"
-                : ride.gradePct <= -3
-                  ? "bg-cyan-400 text-black"
-                  : "bg-zinc-800 text-zinc-200"
-            }`}
-          >
-            GRADE {ride.gradePct > 0 ? `+${ride.gradePct}` : ride.gradePct}%
-          </span>
-        </div>
-
-        {/* Route Progress */}
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:min-w-[190px] sm:max-w-xs">
-          <div className="h-4 flex-1 overflow-hidden border-2 border-black bg-zinc-800">
-            <div
-              className="h-full bg-[#FFD700] transition-all duration-150"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-          <span className="whitespace-nowrap text-xs font-black text-[#FFD700]">
-            {formatMiles(ride.distanceM)} / {formatMiles(ride.routeLengthM)} mi
-          </span>
-        </div>
-
-        {/* Quick Audio, Stethoscope & Garage Exit */}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleToggleListen();
-            }}
-            disabled={!ride.hasStethoscope}
-            title={
-              ride.hasStethoscope
-                ? "Toggle Stethoscope Listen Mode [L]"
-                : "Buy Mechanic's Stethoscope in Shop to isolate engine knock"
-            }
-            className={`inline-flex items-center gap-1 border-2 border-black px-2.5 py-1 text-xs font-black uppercase transition ${
-              !ride.hasStethoscope
-                ? "cursor-not-allowed bg-zinc-800 text-zinc-500"
-                : ride.listenMode
-                  ? "bg-cyan-400 text-black shadow-[2px_2px_0px_#000]"
-                  : "bg-zinc-800 text-white hover:bg-zinc-700"
-            }`}
-          >
-            <Ear className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">
-              {ride.hasStethoscope ? "Listen [L]" : "Steth: Shop"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleToggleMute();
-            }}
-            title="Mute / Unmute Synth [M]"
-            className="inline-flex items-center gap-1 border-2 border-black bg-zinc-800 px-2.5 py-1 text-xs font-black uppercase text-white hover:bg-zinc-700"
-          >
-            {isMuted ? (
-              <VolumeX className="h-3.5 w-3.5 text-red-400" />
-            ) : (
-              <Volume2 className="h-3.5 w-3.5 text-[#FFD700]" />
-            )}
-            <span className="hidden sm:inline">[M]</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              abortRideToGarage();
-            }}
-            className="inline-flex items-center gap-1 border-2 border-black bg-zinc-200 px-2.5 py-1 text-xs font-black uppercase text-black hover:bg-white"
-          >
-            <Wrench className="h-3.5 w-3.5" />
-            Garage
-          </button>
-        </div>
-      </div>
-
-      {/* Main Canvas Stage + Overlays */}
+      {/* Main Full-Height Canvas Stage + Diegetic Corner HUD Overlays */}
       <div
         ref={stageRef}
-        className="relative min-h-0 w-full min-w-0 flex-1 overflow-hidden border-2 border-black bg-zinc-950 md:flex-none md:border-4 md:shadow-[6px_6px_0px_#000]"
+        className="relative min-h-0 w-full min-w-0 flex-1 overflow-hidden rounded-[2px] border border-cream/15 bg-[#0A0908]"
       >
         <canvas
           ref={canvasRef}
@@ -928,8 +821,337 @@ export function RideView() {
           onTouchMove={handleCanvasTouchMove}
           onTouchEnd={handleCanvasTouchEnd}
           onTouchCancel={handleCanvasTouchCancel}
-          className="block h-full w-full touch-none md:h-[420px]"
+          className="block h-full w-full touch-none"
         />
+
+        {/* Desktop Diegetic Top-Left Route HUD */}
+        <div className="pointer-events-none absolute top-3 left-3 z-20 hidden max-w-sm flex-col gap-1.5 md:flex">
+          <div className="rounded-[2px] border border-cream/15 bg-[#0D0C0A]/80 px-3 py-2 backdrop-blur-sm">
+            <div className="flex items-center gap-2">
+              <span className="rounded-[2px] bg-amber px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#0D0C0A]">
+                {ride.routeName}
+              </span>
+              <span
+                className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tabular-nums ${
+                  ride.gradePct >= 6
+                    ? "bg-orange-500 text-[#0D0C0A]"
+                    : ride.gradePct <= -3
+                      ? "bg-cyan-400 text-[#0D0C0A]"
+                      : "bg-cream/10 text-cream/85"
+                }`}
+              >
+                {ride.gradePct > 0 ? `+${ride.gradePct}` : ride.gradePct}%
+              </span>
+              {ride.landmark && (
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-cyan-300">
+                  <MapPin className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{ride.landmark}</span>
+                </span>
+              )}
+            </div>
+            <div className="mt-1.5 flex items-center gap-2">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-[1px] bg-cream/15">
+                <div
+                  className="h-full bg-amber transition-all duration-150"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <span className="whitespace-nowrap font-mono text-[10px] font-bold tabular-nums text-cream/85">
+                {formatMiles(ride.distanceM)} / {formatMiles(ride.routeLengthM)} mi
+              </span>
+            </div>
+          </div>
+
+          {/* Desktop Stoplight Overlay */}
+          {(ride.atStoplight || ride.stoplightRedSec > 0) && (
+            <div className="inline-flex w-fit items-center gap-2 rounded-[2px] border border-cream/20 bg-[#0D0C0A]/90 px-3 py-1.5 backdrop-blur-sm">
+              <span
+                className={`h-3 w-3 shrink-0 rounded-full ${
+                  ride.stoplightRedSec > 0
+                    ? "animate-pulse bg-red-500"
+                    : "bg-emerald-400"
+                }`}
+              />
+              <span className="font-mono text-[11px] font-bold uppercase tracking-wide text-cream">
+                {ride.stoplightRedSec > 0
+                  ? `RED LIGHT — EASE OFF (${ride.stoplightRedSec.toFixed(1)}s)`
+                  : "GREEN LIGHT — SEND IT"}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Mobile Stoplight Indicator */}
+        {(ride.atStoplight || ride.stoplightRedSec > 0) && (
+          <div className="pointer-events-none absolute top-2 left-2 z-20 flex max-w-[68%] items-center gap-1.5 rounded-[2px] border border-cream/20 bg-[#0D0C0A]/90 px-2 py-1 backdrop-blur-sm md:hidden">
+            <span
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                ride.stoplightRedSec > 0
+                  ? "animate-pulse bg-red-500"
+                  : "bg-emerald-400"
+              }`}
+            />
+            <span className="font-mono text-[10px] font-bold uppercase tracking-wide text-cream">
+              {ride.stoplightRedSec > 0
+                ? `RED (${ride.stoplightRedSec.toFixed(1)}s)`
+                : "GREEN — GO!"}
+            </span>
+          </div>
+        )}
+
+        {/* Desktop Diegetic Top-Right Instrument Cluster + Quick Actions */}
+        <div className="absolute top-3 right-3 z-20 hidden flex-col items-end gap-1.5 md:flex">
+          <div className="flex items-stretch gap-1.5">
+            {/* Speedometer Pill */}
+            <div className="flex flex-col justify-center rounded-[2px] border border-cream/15 bg-[#0D0C0A]/85 px-3 py-1.5 backdrop-blur-sm">
+              <div className="flex items-baseline gap-1">
+                <span
+                  className={`text-2xl font-bold leading-none tabular-nums ${
+                    ride.powerbandActive ? "text-amber" : "text-cream"
+                  }`}
+                  style={{
+                    fontFamily: "var(--font-orbitron), Orbitron, monospace",
+                  }}
+                >
+                  {Math.round(ride.speedMph)}
+                </span>
+                <span className="font-mono text-[10px] font-bold uppercase text-ink-muted-dark">
+                  MPH
+                </span>
+              </div>
+              <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[9px] font-bold uppercase">
+                <span className="text-ink-muted-dark">
+                  {ride.tuck ? "TUCKED" : "UPRIGHT"}
+                </span>
+                {ride.powerbandActive && (
+                  <span className="rounded-[1px] bg-amber px-1 text-[#0D0C0A]">
+                    PIPE
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Tachometer Pill */}
+            <div className="flex min-w-[104px] flex-col justify-center rounded-[2px] border border-cream/15 bg-[#0D0C0A]/85 px-2.5 py-1.5 backdrop-blur-sm">
+              <div className="flex items-center justify-between font-mono text-[9px] font-bold uppercase text-ink-muted-dark">
+                <span>TACH</span>
+                <Gauge className="h-3 w-3 text-amber" />
+              </div>
+              {ride.hasTach ? (
+                <>
+                  <div
+                    className="text-xs font-bold tabular-nums text-cyan-300"
+                    style={{
+                      fontFamily: "var(--font-orbitron), Orbitron, monospace",
+                    }}
+                  >
+                    {Math.round(ride.rpm)} RPM
+                  </div>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-[1px] bg-cream/15">
+                    <div
+                      className={`h-full transition-all duration-75 ${
+                        rpmPct > 85
+                          ? "bg-red-500"
+                          : ride.powerbandActive
+                            ? "bg-amber"
+                            : "bg-cyan-400"
+                      }`}
+                      style={{ width: `${rpmPct}%` }}
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] text-ink-muted-dark">
+                  <Lock className="h-3 w-3" /> Shop
+                </div>
+              )}
+            </div>
+
+            {/* CHT Pill */}
+            <div className="flex min-w-[92px] flex-col justify-center rounded-[2px] border border-cream/15 bg-[#0D0C0A]/85 px-2.5 py-1.5 backdrop-blur-sm">
+              <div className="flex items-center justify-between font-mono text-[9px] font-bold uppercase text-ink-muted-dark">
+                <span>CHT</span>
+                <Flame className="h-3 w-3 text-orange-400" />
+              </div>
+              {ride.hasChtGauge ? (
+                <>
+                  <div
+                    className={`text-xs font-bold tabular-nums ${
+                      ride.chtC >= 205
+                        ? "text-red-400"
+                        : ride.chtC >= 175
+                          ? "text-amber"
+                          : "text-emerald-400"
+                    }`}
+                    style={{
+                      fontFamily: "var(--font-orbitron), Orbitron, monospace",
+                    }}
+                  >
+                    {Math.round(ride.chtC)}°C
+                  </div>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-[1px] bg-cream/15">
+                    <div
+                      className={`h-full transition-all duration-150 ${
+                        ride.chtC >= 205
+                          ? "bg-red-500"
+                          : ride.chtC >= 175
+                            ? "bg-amber"
+                            : "bg-emerald-400"
+                      }`}
+                      style={{ width: `${chtPct}%` }}
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] text-ink-muted-dark">
+                  <Lock className="h-3 w-3" /> Shop
+                </div>
+              )}
+            </div>
+
+            {/* Quick Action Icons */}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    handleToggleListen();
+                  }}
+                  disabled={!ride.hasStethoscope}
+                  title={
+                    ride.hasStethoscope
+                      ? "Toggle Stethoscope Listen Mode [L]"
+                      : "Buy Mechanic's Stethoscope in Parts Shop"
+                  }
+                  className={`inline-flex h-7 items-center gap-1 rounded-[2px] border px-2 font-mono text-[10px] font-bold uppercase backdrop-blur-sm transition-colors ${
+                    !ride.hasStethoscope
+                      ? "cursor-not-allowed border-cream/10 bg-[#0D0C0A]/70 text-ink-muted-dark/50"
+                      : ride.listenMode
+                        ? "border-cyan-400 bg-cyan-400 text-[#0D0C0A]"
+                        : "border-cream/15 bg-[#0D0C0A]/85 text-cream hover:border-amber hover:text-amber"
+                  }`}
+                >
+                  <Ear className="h-3 w-3" />
+                  <span>[L]</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    handleToggleMute();
+                  }}
+                  title="Mute / Unmute Synth [M]"
+                  className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-cream/15 bg-[#0D0C0A]/85 px-2 font-mono text-[10px] font-bold text-cream backdrop-blur-sm hover:border-amber hover:text-amber"
+                >
+                  {isMuted ? (
+                    <VolumeX className="h-3.5 w-3.5 text-red-400" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5 text-amber" />
+                  )}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  abortRideToGarage();
+                }}
+                className="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-cream/20 bg-[#1B1916]/90 px-2 font-mono text-[10px] font-bold uppercase text-cream backdrop-blur-sm hover:border-amber hover:text-amber"
+              >
+                <Wrench className="h-3 w-3 text-amber" />
+                <span>Garage</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Desktop Coffee Cup / Heat Warning Badges */}
+          {ride.coffeeTempPct !== null && (
+            <div className="pointer-events-none flex items-center gap-2 rounded-[2px] border border-amber/50 bg-[#1A130A]/90 px-2.5 py-1 text-cream backdrop-blur-sm">
+              <Coffee className="h-3.5 w-3.5 text-amber" />
+              <span className="font-mono text-[10px] font-bold uppercase text-amber">
+                {Math.round(ride.coffeeTempPct)}% Hot
+              </span>
+              <span className="font-mono text-[10px] font-bold uppercase text-orange-300">
+                Spill {Math.round(ride.coffeeSpillPct ?? 0)}%
+              </span>
+            </div>
+          )}
+
+          {ride.seizeWarning && !seizeUrgent && (
+            <div className="pointer-events-none inline-flex items-center gap-1.5 rounded-[2px] border border-orange-400 bg-orange-500/95 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-[#0D0C0A]">
+              <Flame className="h-3.5 w-3.5 shrink-0" />
+              HOT — PULL CLUTCH OR EASE GAS
+            </div>
+          )}
+        </div>
+
+        {/* Mobile Coffee Cup & Heat Badges */}
+        {ride.coffeeTempPct !== null && (
+          <div className="pointer-events-none absolute top-2 right-2 z-20 flex items-center gap-1.5 rounded-[2px] border border-amber/50 bg-[#1A130A]/90 px-2 py-1 text-cream backdrop-blur-sm md:hidden">
+            <Coffee className="h-3.5 w-3.5 text-amber" />
+            <div className="font-mono text-[10px] font-bold uppercase leading-tight">
+              <div className="text-amber">{Math.round(ride.coffeeTempPct)}%</div>
+              <div className="text-orange-300">
+                Spill {Math.round(ride.coffeeSpillPct ?? 0)}%
+              </div>
+            </div>
+          </div>
+        )}
+
+        {ride.seizeWarning && !seizeUrgent && (
+          <div className="pointer-events-none absolute top-11 right-2 z-20 max-w-[calc(100%-1rem)] rounded-[2px] border border-orange-400 bg-orange-500 px-2 py-1 font-mono text-[10px] font-bold uppercase text-[#0D0C0A] md:hidden">
+            <span className="inline-flex items-center gap-1">
+              <Flame className="h-3.5 w-3.5 shrink-0" />
+              HOT — PULL CLUTCH!
+            </span>
+          </div>
+        )}
+
+        {/* Desktop Diegetic Bottom-Left Stamina & Bowl Overlay */}
+        {!ride.pedalingHome && !showRoadsideBar && (
+          <div className="pointer-events-none absolute bottom-3 left-3 z-20 hidden items-center gap-2 rounded-[2px] border border-cream/15 bg-[#0D0C0A]/80 px-2.5 py-1.5 backdrop-blur-sm md:flex">
+            <div className="w-24">
+              <div className="flex justify-between font-mono text-[9px] font-bold uppercase text-ink-muted-dark">
+                <span>Stamina</span>
+                <span className="text-emerald-300 tabular-nums">
+                  {Math.round(ride.stamina)}%
+                </span>
+              </div>
+              <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-[1px] bg-cream/15">
+                <div
+                  className="h-full bg-emerald-400"
+                  style={{
+                    width: `${Math.min(100, Math.max(0, ride.stamina))}%`,
+                  }}
+                />
+              </div>
+            </div>
+            {ride.hasStethoscope && (
+              <div className="w-24 border-l border-cream/15 pl-2">
+                <div className="flex justify-between font-mono text-[9px] font-bold uppercase text-ink-muted-dark">
+                  <span className="inline-flex items-center gap-1">
+                    <Fuel className="h-2.5 w-2.5 text-cyan-400" />
+                    Bowl
+                  </span>
+                  <span className="text-cyan-300 tabular-nums">
+                    {Math.round(ride.fuelBowlPct)}%
+                  </span>
+                </div>
+                <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-[1px] bg-cream/15">
+                  <div
+                    className={`h-full ${
+                      ride.fuelBowlPct < 25 ? "bg-red-500" : "bg-cyan-400"
+                    }`}
+                    style={{
+                      width: `${Math.min(100, Math.max(0, ride.fuelBowlPct))}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Comic-book Sound & Symptom Captions */}
         <CaptionLayer captions={ride.captions} />
@@ -940,69 +1162,26 @@ export function RideView() {
           !ride.pedalingHome &&
           !showRoadsideBar && (
             <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-2 md:bottom-3 md:px-3">
-              <div className="border-2 border-[#FFD700] bg-black/85 px-2.5 py-1 text-center text-[10px] font-black uppercase tracking-wide text-[#FFD700] shadow-[3px_3px_0px_#000] md:hidden">
+              <div className="rounded-[2px] border border-amber/70 bg-[#0D0C0A]/90 px-2.5 py-1 text-center font-mono text-[10px] font-bold uppercase tracking-wide text-amber backdrop-blur-sm md:hidden">
                 SWERVE PAD OR TAP/SWIPE ROAD TO DODGE POTHOLES
               </div>
-              <div className="hidden border-2 border-[#FFD700] bg-black/85 px-3 py-1.5 text-center text-[11px] font-black uppercase tracking-wide text-[#FFD700] shadow-[3px_3px_0px_#000] md:block">
-                A/D OR ←/→ SWERVE POTHOLES &bull; W GAS &bull; S BRAKE &bull; Q
-                CLUTCH
+              <div className="hidden rounded-[2px] border border-amber/70 bg-[#0D0C0A]/90 px-3 py-1.5 text-center font-mono text-[11px] font-bold uppercase tracking-wide text-amber backdrop-blur-sm md:block">
+                A/D OR ←/→ SWERVE POTHOLES · W GAS · S BRAKE · Q CLUTCH · HOLD K
+                @ WOT = PLUG CHOP
               </div>
             </div>
           )}
 
-        {/* Stoplight Indicator */}
-        {(ride.atStoplight || ride.stoplightRedSec > 0) && (
-          <div className="pointer-events-none absolute top-2 left-2 z-20 flex max-w-[68%] items-center gap-1.5 border-2 border-black bg-black/90 px-2 py-1 shadow-[3px_3px_0px_#000] md:top-3 md:left-3 md:max-w-none md:gap-2 md:border-[3px] md:px-3 md:py-1.5">
-            <span
-              className={`h-3 w-3 shrink-0 rounded-full border-2 border-black md:h-3.5 md:w-3.5 ${
-                ride.stoplightRedSec > 0
-                  ? "animate-pulse bg-red-500"
-                  : "bg-green-400"
-              }`}
-            />
-            <span className="text-[10px] font-black uppercase tracking-wide text-white md:text-xs">
-              {ride.stoplightRedSec > 0
-                ? `RED LIGHT — EASE OFF (${ride.stoplightRedSec.toFixed(1)}s)`
-                : "GREEN LIGHT — SEND IT!"}
-            </span>
-          </div>
-        )}
-
-        {/* Telegraph Coffee Cup Status */}
-        {ride.coffeeTempPct !== null && (
-          <div className="pointer-events-none absolute top-2 right-2 z-20 flex items-center gap-1.5 border-2 border-black bg-amber-950/90 px-2 py-1 text-white shadow-[3px_3px_0px_#000] md:top-3 md:right-3 md:gap-2.5 md:border-[3px] md:px-3 md:py-1.5">
-            <Coffee className="h-3.5 w-3.5 text-[#FFD700] md:h-4 md:w-4" />
-            <div className="text-[10px] font-black uppercase leading-tight md:text-[11px]">
-              <div className="text-[#FFD700]">
-                {Math.round(ride.coffeeTempPct)}% Hot
-              </div>
-              <div className="text-orange-300">
-                Spill {Math.round(ride.coffeeSpillPct ?? 0)}%
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Seize Pre-Warning Badge */}
-        {ride.seizeWarning && !seizeUrgent && (
-          <div className="pointer-events-none absolute top-12 right-2 z-20 max-w-[calc(100%-1rem)] border-2 border-black bg-orange-500 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-black shadow-[3px_3px_0px_#000] md:top-16 md:right-3 md:border-[3px] md:px-3 md:text-xs">
-            <span className="inline-flex items-center gap-1">
-              <Flame className="h-3.5 w-3.5 shrink-0 md:h-4 md:w-4" />
-              HOT — PULL CLUTCH OR EASE GAS!
-            </span>
-          </div>
-        )}
-
         {/* URGENT SEIZE CLUTCH-SAVE ALERT */}
         {seizeUrgent && (
-          <div className="absolute inset-x-2 top-1/2 z-30 -translate-y-1/2 border-4 border-black bg-red-600 p-3 text-center text-white shadow-[6px_6px_0px_#000] sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 md:p-4">
-            <div className="flex items-center justify-center gap-2 text-base font-black uppercase tracking-wider sm:text-2xl">
-              <OctagonAlert className="h-5 w-5 animate-bounce text-[#FFD700] sm:h-7 sm:w-7" />
-              <span>ENGINE SEIZING! PULL CLUTCH NOW!</span>
+          <div className="absolute inset-x-2 top-1/2 z-30 -translate-y-1/2 rounded-[2px] border-2 border-red-400 bg-red-950/95 p-3 text-center text-cream shadow-[0_12px_36px_rgba(0,0,0,0.85)] sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 md:p-4">
+            <div className="flex items-center justify-center gap-2 font-display text-xl font-extrabold uppercase tracking-wider text-red-200 sm:text-2xl">
+              <OctagonAlert className="h-5 w-5 animate-bounce text-amber sm:h-6 sm:w-6" />
+              <span>ENGINE SEIZING — PULL CLUTCH NOW!</span>
             </div>
-            <div className="mt-1.5 h-2.5 w-full overflow-hidden border-2 border-black bg-black md:mt-2 md:h-3">
+            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-[1px] bg-black">
               <div
-                className="h-full bg-[#FFD700]"
+                className="h-full bg-amber"
                 style={{ width: `${seizePct}%` }}
               />
             </div>
@@ -1014,22 +1193,22 @@ export function RideView() {
               onPointerLeave={(e) => handleHoldPointerRelease("clutch", e)}
               onPointerCancel={(e) => handleHoldPointerRelease("clutch", e)}
               onLostPointerCapture={() => setHoldButton("clutch", false)}
-              className="mt-2.5 min-h-[48px] w-full touch-none border-[3px] border-black bg-[#FFD700] px-4 py-2 text-sm font-black uppercase tracking-wider text-black shadow-[4px_4px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] md:mt-3 md:text-base"
+              className="mt-3 min-h-[48px] w-full touch-none rounded-[2px] border-2 border-amber bg-amber px-4 py-2 font-mono text-sm font-bold uppercase tracking-wider text-[#0D0C0A] active:translate-y-0.5"
             >
-              HOLD CLUTCH — SAVE THE TOP END!
+              HOLD CLUTCH [Q] — SAVE THE TOP END
             </button>
           </div>
         )}
 
         {/* Pedaling Home Active Banner */}
         {ride.pedalingHome && (
-          <div className="absolute inset-x-2 bottom-2 z-20 flex flex-wrap items-center justify-between gap-2 border-[3px] border-black bg-[#FFD700] px-2.5 py-2 text-black shadow-[4px_4px_0px_#000] md:inset-x-3 md:bottom-3 md:px-3">
+          <div className="absolute inset-x-2 bottom-2 z-20 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-amber bg-[#1A150B]/95 px-3 py-2 text-cream backdrop-blur-sm md:inset-x-3 md:bottom-3">
             <div>
-              <div className="text-xs font-black uppercase md:text-sm">
-                PEDALING HOME — TAP PEDAL IN RHYTHM!
+              <div className="font-mono text-xs font-bold uppercase text-amber md:text-sm">
+                PEDALING HOME — TAP PEDAL [P] IN RHYTHM
               </div>
-              <div className="text-[11px] font-bold md:text-xs">
-                {Math.max(0, Math.round(ride.pedalHomeRemainingM))}m left •
+              <div className="font-mono text-[11px] text-cream/80">
+                {Math.max(0, Math.round(ride.pedalHomeRemainingM))}m left ·
                 Stamina {Math.round(ride.stamina)}%
               </div>
             </div>
@@ -1039,7 +1218,7 @@ export function RideView() {
                 e.currentTarget.blur();
                 handlePedalPulse();
               }}
-              className="min-h-[40px] border-2 border-black bg-black px-3.5 py-1.5 text-xs font-black uppercase text-[#FFD700] active:scale-95"
+              className="min-h-[40px] rounded-[2px] border border-amber bg-amber px-4 py-1.5 font-mono text-xs font-bold uppercase text-[#0D0C0A] active:scale-95"
             >
               PEDAL!
             </button>
@@ -1048,12 +1227,12 @@ export function RideView() {
 
         {/* Roadside / Stalled Action Bar */}
         {showRoadsideBar && (
-          <div className="absolute inset-x-2 bottom-2 z-20 border-[3px] border-black bg-zinc-950/95 p-2.5 text-white shadow-[5px_5px_0px_#000] md:inset-x-3 md:bottom-3 md:p-3">
+          <div className="absolute inset-x-2 bottom-2 z-20 rounded-[2px] border border-amber/70 bg-[#141210]/95 p-3 text-cream backdrop-blur-sm md:inset-x-3 md:bottom-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
-              <p className="text-[11px] font-black uppercase tracking-wide text-[#FFD700] sm:text-sm">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-wide text-amber sm:text-xs">
                 {describeStallReason(ride.stallReason, ride.seizedHard)}
               </p>
-              <span className="text-[11px] font-bold text-zinc-400">
+              <span className="font-mono text-[11px] text-ink-muted-dark">
                 Cash: ${save.cash}
               </span>
             </div>
@@ -1065,10 +1244,10 @@ export function RideView() {
                     e.currentTarget.blur();
                     handleKickstart();
                   }}
-                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 border-2 border-black bg-[#FFD700] px-2.5 py-2 text-xs font-black uppercase text-black shadow-[2px_2px_0px_#000] hover:bg-yellow-300"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[2px] border border-amber bg-amber px-2.5 py-2 font-mono text-xs font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright"
                 >
-                  <RotateCcw className="h-4 w-4 shrink-0" />
-                  <span>Kickstart</span>
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                  <span>Kick [R]</span>
                 </button>
               )}
               <button
@@ -1077,9 +1256,9 @@ export function RideView() {
                   e.currentTarget.blur();
                   handleStartPedalingHome();
                 }}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 border-2 border-black bg-cyan-400 px-2.5 py-2 text-xs font-black uppercase text-black shadow-[2px_2px_0px_#000] hover:bg-cyan-300"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[2px] border border-cyan-400/70 bg-cyan-950/60 px-2.5 py-2 font-mono text-xs font-bold uppercase text-cyan-200 hover:bg-cyan-400 hover:text-[#0D0C0A]"
               >
-                <Zap className="h-4 w-4 shrink-0" />
+                <Zap className="h-3.5 w-3.5 shrink-0" />
                 <span>Pedal Home</span>
               </button>
               <button
@@ -1089,13 +1268,13 @@ export function RideView() {
                   callTowTruck();
                 }}
                 disabled={!canAffordTow}
-                className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 border-2 border-black px-2.5 py-2 text-xs font-black uppercase shadow-[2px_2px_0px_#000] ${
+                className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[2px] border px-2.5 py-2 font-mono text-xs font-bold uppercase ${
                   canAffordTow
-                    ? "bg-orange-400 text-black hover:bg-orange-300"
-                    : "cursor-not-allowed bg-zinc-800 text-zinc-500"
+                    ? "border-orange-400/70 bg-orange-950/60 text-orange-200 hover:bg-orange-400 hover:text-[#0D0C0A]"
+                    : "cursor-not-allowed border-cream/10 bg-[#0A0908] text-ink-muted-dark/50"
                 }`}
               >
-                <Truck className="h-4 w-4 shrink-0" />
+                <Truck className="h-3.5 w-3.5 shrink-0" />
                 <span>Tow (${TOW_COST})</span>
               </button>
               <button
@@ -1104,9 +1283,9 @@ export function RideView() {
                   e.currentTarget.blur();
                   abortRideToGarage();
                 }}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 border-2 border-black bg-zinc-200 px-2.5 py-2 text-xs font-black uppercase text-black shadow-[2px_2px_0px_#000] hover:bg-white"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[2px] border border-cream/25 bg-[#1B1916] px-2.5 py-2 font-mono text-xs font-bold uppercase text-cream hover:border-amber hover:text-amber"
               >
-                <Wrench className="h-4 w-4 shrink-0" />
+                <Wrench className="h-3.5 w-3.5 shrink-0" />
                 <span>Garage</span>
               </button>
             </div>
@@ -1114,8 +1293,8 @@ export function RideView() {
         )}
       </div>
 
-      {/* Mobile Secondary Utility Strip (WOT Lock, Tuck, Choke, Plug Chop, Kick, Listen) */}
-      <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto bg-zinc-950 px-1 py-1 md:hidden">
+      {/* Mobile Secondary Utility Strip */}
+      <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto rounded-[2px] bg-[#141210] px-1 py-1 md:hidden">
         <button
           type="button"
           onClick={(e) => {
@@ -1123,10 +1302,10 @@ export function RideView() {
             handleToggleThrottleLock();
           }}
           aria-pressed={touchState.throttleLocked}
-          className={`min-h-[38px] shrink-0 touch-none border-2 px-2.5 text-[11px] font-black uppercase ${
+          className={`min-h-[36px] shrink-0 touch-none rounded-[2px] border px-2.5 font-mono text-[10px] font-bold uppercase ${
             touchState.throttleLocked
-              ? "border-[#FFD700] bg-[#FFD700] text-black"
-              : "border-zinc-700 bg-black text-zinc-200"
+              ? "border-amber bg-amber text-[#0D0C0A]"
+              : "border-cream/15 bg-[#0A0908] text-cream/85"
           }`}
         >
           {touchState.throttleLocked ? "WOT: ON" : "WOT Lock"}
@@ -1139,10 +1318,10 @@ export function RideView() {
             handleToggleTuck();
           }}
           aria-pressed={touchState.tuck || ride.tuck}
-          className={`min-h-[38px] shrink-0 touch-none border-2 px-2.5 text-[11px] font-black uppercase ${
+          className={`min-h-[36px] shrink-0 touch-none rounded-[2px] border px-2.5 font-mono text-[10px] font-bold uppercase ${
             touchState.tuck || ride.tuck
-              ? "border-emerald-400 bg-emerald-400 text-black"
-              : "border-zinc-700 bg-black text-zinc-200"
+              ? "border-emerald-400 bg-emerald-400 text-[#0D0C0A]"
+              : "border-cream/15 bg-[#0A0908] text-cream/85"
           }`}
         >
           Tuck {touchState.tuck || ride.tuck ? "ON" : "OFF"}
@@ -1155,10 +1334,10 @@ export function RideView() {
             handleToggleChoke();
           }}
           aria-pressed={ride.choke}
-          className={`min-h-[38px] shrink-0 touch-none border-2 px-2.5 text-[11px] font-black uppercase ${
+          className={`min-h-[36px] shrink-0 touch-none rounded-[2px] border px-2.5 font-mono text-[10px] font-bold uppercase ${
             ride.choke
-              ? "border-cyan-400 bg-cyan-400 text-black"
-              : "border-zinc-700 bg-black text-zinc-200"
+              ? "border-cyan-400 bg-cyan-400 text-[#0D0C0A]"
+              : "border-cream/15 bg-[#0A0908] text-cream/85"
           }`}
         >
           Choke {ride.choke ? "ON" : "OFF"}
@@ -1172,10 +1351,10 @@ export function RideView() {
           onPointerLeave={(e) => handleHoldPointerRelease("killSwitch", e)}
           onPointerCancel={(e) => handleHoldPointerRelease("killSwitch", e)}
           onLostPointerCapture={() => setHoldButton("killSwitch", false)}
-          className={`min-h-[38px] shrink-0 touch-none border-2 px-2.5 text-[11px] font-black uppercase ${
+          className={`min-h-[36px] shrink-0 touch-none rounded-[2px] border px-2.5 font-mono text-[10px] font-bold uppercase ${
             touchState.killSwitch
               ? "border-red-400 bg-red-600 text-white"
-              : "border-zinc-700 bg-black text-zinc-200"
+              : "border-cream/15 bg-[#0A0908] text-cream/85"
           }`}
         >
           Plug Chop
@@ -1188,12 +1367,12 @@ export function RideView() {
             handleKickstart();
           }}
           disabled={ride.seizedHard}
-          className={`min-h-[38px] shrink-0 touch-none border-2 px-2.5 text-[11px] font-black uppercase ${
+          className={`min-h-[36px] shrink-0 touch-none rounded-[2px] border px-2.5 font-mono text-[10px] font-bold uppercase ${
             ride.seizedHard
-              ? "border-zinc-800 bg-zinc-900 text-zinc-600"
+              ? "border-cream/10 bg-[#0A0908] text-ink-muted-dark/40"
               : ride.stalled
-                ? "animate-pulse border-[#FFD700] bg-[#FFD700] text-black"
-                : "border-zinc-700 bg-black text-[#FFD700]"
+                ? "animate-pulse border-amber bg-amber text-[#0D0C0A]"
+                : "border-cream/15 bg-[#0A0908] text-amber"
           }`}
         >
           Kick
@@ -1207,21 +1386,20 @@ export function RideView() {
               handleToggleListen();
             }}
             aria-pressed={ride.listenMode}
-            className={`inline-flex min-h-[38px] shrink-0 touch-none items-center gap-1 border-2 px-2.5 text-[11px] font-black uppercase ${
+            className={`inline-flex min-h-[36px] shrink-0 touch-none items-center gap-1 rounded-[2px] border px-2.5 font-mono text-[10px] font-bold uppercase ${
               ride.listenMode
-                ? "border-cyan-400 bg-cyan-400 text-black"
-                : "border-zinc-700 bg-black text-zinc-200"
+                ? "border-cyan-400 bg-cyan-400 text-[#0D0C0A]"
+                : "border-cream/15 bg-[#0A0908] text-cream/85"
             }`}
           >
-            <Ear className="h-3.5 w-3.5" />
+            <Ear className="h-3 w-3" />
             Listen
           </button>
         )}
       </div>
 
-      {/* Mobile Primary Dual-Thumb Driving Gamepad */}
-      <div className="flex shrink-0 items-stretch gap-1.5 border-2 border-black bg-[#FFD700] p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:hidden">
-        {/* Left Thumb: Brake + Swerve + Clutch */}
+      {/* Mobile Dark Tactile Dual-Thumb Gamepad */}
+      <div className="flex shrink-0 items-stretch gap-1.5 rounded-[2px] border border-cream/15 bg-[#141210] p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:hidden">
         <button
           type="button"
           onContextMenu={(e) => e.preventDefault()}
@@ -1230,10 +1408,10 @@ export function RideView() {
           onPointerLeave={(e) => handleHoldPointerRelease("brake", e)}
           onPointerCancel={(e) => handleHoldPointerRelease("brake", e)}
           onLostPointerCapture={() => setHoldButton("brake", false)}
-          className={`flex min-h-[60px] flex-[1.05] touch-none flex-col items-center justify-center border-[3px] border-black px-1.5 py-2 text-[11px] font-black uppercase shadow-[2px_2px_0px_#000] ${
+          className={`flex min-h-[60px] flex-[1.05] touch-none flex-col items-center justify-center rounded-[2px] border px-1.5 py-2 font-mono text-[11px] font-bold uppercase ${
             touchState.brake || ride.brake
-              ? "translate-y-0.5 bg-red-600 text-white shadow-none"
-              : "bg-white text-black"
+              ? "border-red-400 bg-red-600 text-white"
+              : "border-cream/20 bg-[#1B1916] text-cream"
           }`}
         >
           <span>BRAKE</span>
@@ -1247,17 +1425,17 @@ export function RideView() {
             handleSwerve();
           }}
           aria-label={`Swerve lane (currently ${currentLaneLabel})`}
-          className={`flex min-h-[60px] flex-[1.2] touch-none flex-col items-center justify-center border-[3px] border-black px-1.5 py-2 text-[11px] font-black uppercase shadow-[2px_2px_0px_#000] active:translate-y-0.5 active:shadow-none ${
+          className={`flex min-h-[60px] flex-[1.2] touch-none flex-col items-center justify-center rounded-[2px] border px-1.5 py-2 font-mono text-[11px] font-bold uppercase active:translate-y-0.5 ${
             potholeThreat
-              ? "animate-pulse bg-amber-400 text-black"
-              : "bg-cyan-300 text-black"
+              ? "animate-pulse border-amber bg-amber text-[#0D0C0A]"
+              : "border-cyan-500/60 bg-cyan-950/60 text-cyan-200"
           }`}
         >
           <span className="inline-flex items-center gap-1 leading-none">
             <ArrowUpDown className="h-3.5 w-3.5 shrink-0" />
             <span>SWERVE</span>
           </span>
-          <span className="mt-0.5 bg-black px-1 py-0.5 text-[9px] font-black leading-none text-[#FFD700]">
+          <span className="mt-1 rounded-[1px] bg-black/70 px-1.5 py-0.5 text-[9px] font-bold leading-none text-amber">
             {currentLaneLabel}
           </span>
         </button>
@@ -1270,12 +1448,12 @@ export function RideView() {
           onPointerLeave={(e) => handleHoldPointerRelease("clutch", e)}
           onPointerCancel={(e) => handleHoldPointerRelease("clutch", e)}
           onLostPointerCapture={() => setHoldButton("clutch", false)}
-          className={`flex min-h-[60px] flex-1 touch-none flex-col items-center justify-center border-[3px] border-black px-1.5 py-2 text-[11px] font-black uppercase shadow-[2px_2px_0px_#000] ${
+          className={`flex min-h-[60px] flex-1 touch-none flex-col items-center justify-center rounded-[2px] border px-1.5 py-2 font-mono text-[11px] font-bold uppercase ${
             touchState.clutch || ride.clutchPulled
-              ? "translate-y-0.5 bg-orange-500 text-black shadow-none"
+              ? "border-orange-400 bg-orange-500 text-[#0D0C0A]"
               : seizeUrgent || ride.seizeWarning
-                ? "animate-pulse bg-red-600 text-white"
-                : "bg-zinc-100 text-black"
+                ? "animate-pulse border-red-400 bg-red-600 text-white"
+                : "border-cream/20 bg-[#1B1916] text-cream"
           }`}
         >
           <span>CLUTCH</span>
@@ -1284,21 +1462,20 @@ export function RideView() {
           )}
         </button>
 
-        {/* Right Thumb: Pedal + Giant Throttle Pad */}
         <button
           type="button"
           onPointerDown={(e) => {
             e.preventDefault();
             handlePedalPulse();
           }}
-          className={`flex min-h-[60px] flex-[0.95] touch-none flex-col items-center justify-center border-[3px] border-black px-1 py-2 text-[11px] font-black uppercase text-black shadow-[2px_2px_0px_#000] active:translate-y-0.5 active:shadow-none ${
+          className={`flex min-h-[60px] flex-[0.95] touch-none flex-col items-center justify-center rounded-[2px] border px-1 py-2 font-mono text-[11px] font-bold uppercase active:translate-y-0.5 ${
             ride.pedalingHome || ride.gradePct >= 6
-              ? "bg-cyan-300"
-              : "bg-cyan-200"
+              ? "border-cyan-400 bg-cyan-400 text-[#0D0C0A]"
+              : "border-cream/20 bg-[#1B1916] text-cyan-300"
           }`}
         >
           <span>PEDAL</span>
-          <span className="text-[9px] font-bold opacity-80 tabular-nums">
+          <span className="text-[9px] opacity-80 tabular-nums">
             {Math.round(ride.stamina)}%
           </span>
         </button>
@@ -1311,216 +1488,30 @@ export function RideView() {
           onPointerLeave={(e) => handleHoldPointerRelease("throttle", e)}
           onPointerCancel={(e) => handleHoldPointerRelease("throttle", e)}
           onLostPointerCapture={() => setHoldButton("throttle", false)}
-          className={`relative flex min-h-[60px] flex-[1.45] touch-none flex-col items-center justify-center overflow-hidden border-[3px] border-black px-1.5 py-2 text-sm font-black uppercase shadow-[2px_2px_0px_#000] ${
+          className={`relative flex min-h-[60px] flex-[1.45] touch-none flex-col items-center justify-center overflow-hidden rounded-[2px] border-2 px-1.5 py-2 font-mono text-xs font-bold uppercase ${
             touchState.throttle || touchState.throttleLocked || ride.throttle > 0.1
-              ? "translate-y-0.5 bg-emerald-500 text-black shadow-none"
-              : "bg-black text-[#FFD700]"
+              ? "border-emerald-400 bg-emerald-500 text-[#0D0C0A]"
+              : "border-amber bg-amber text-[#0D0C0A]"
           }`}
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 bg-emerald-400/30 transition-all duration-75"
+            className="pointer-events-none absolute inset-y-0 left-0 bg-black/15 transition-all duration-75"
             style={{ width: `${Math.round(ride.throttle * 100)}%` }}
           />
           <span className="relative z-10 leading-none">
-            {touchState.throttleLocked ? "WOT LOCKED" : "GAS"}
+            {touchState.throttleLocked ? "WOT LOCK" : "GAS"}
           </span>
-          <span className="relative z-10 mt-0.5 text-[10px] font-black opacity-90 tabular-nums">
+          <span className="relative z-10 mt-0.5 text-[10px] opacity-90 tabular-nums">
             {Math.round(ride.throttle * 100)}%
           </span>
         </button>
       </div>
 
-      {/* Desktop Diegetic Instrument Cluster */}
-      <div className="hidden grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid lg:grid-cols-5">
-        {/* Speedometer */}
-        <div className="border-4 border-black bg-zinc-950 p-3 text-white shadow-[4px_4px_0px_#000]">
-          <div className="flex items-center justify-between text-[11px] font-black uppercase text-zinc-400">
-            <span>Speed</span>
-            {ride.powerbandActive && (
-              <span className="bg-[#FFD700] px-1.5 py-0.5 text-[10px] text-black">
-                ON THE PIPE!
-              </span>
-            )}
-          </div>
-          <div className="mt-1 flex items-baseline gap-1.5">
-            <span className="text-3xl font-black tabular-nums text-[#FFD700]">
-              {Math.round(ride.speedMph)}
-            </span>
-            <span className="text-xs font-black uppercase text-zinc-300">
-              MPH
-            </span>
-          </div>
-          <div className="mt-1 text-[11px] font-bold uppercase text-zinc-400">
-            {ride.tuck ? "TUCKED AERO" : "UPRIGHT"}
-          </div>
-        </div>
-
-        {/* Tachometer (Gated by hasTach) */}
-        <div className="border-4 border-black bg-zinc-950 p-3 text-white shadow-[4px_4px_0px_#000]">
-          <div className="flex items-center justify-between text-[11px] font-black uppercase text-zinc-400">
-            <span>Tachometer</span>
-            <Gauge className="h-3.5 w-3.5 text-[#FFD700]" />
-          </div>
-          {ride.hasTach ? (
-            <>
-              <div className="mt-1 flex items-baseline gap-1">
-                <span className="text-2xl font-black tabular-nums text-white">
-                  {Math.round(ride.rpm)}
-                </span>
-                <span className="text-[11px] font-bold text-zinc-400">RPM</span>
-              </div>
-              <div className="mt-2 h-2.5 w-full overflow-hidden border-2 border-black bg-zinc-800">
-                <div
-                  className={`h-full transition-all duration-75 ${
-                    rpmPct > 85
-                      ? "bg-red-500"
-                      : ride.powerbandActive
-                        ? "bg-[#FFD700]"
-                        : "bg-cyan-400"
-                  }`}
-                  style={{ width: `${rpmPct}%` }}
-                />
-              </div>
-            </>
-          ) : (
-            <div className="mt-2 flex items-center gap-1.5 text-xs font-black uppercase text-zinc-500">
-              <Lock className="h-4 w-4 shrink-0" />
-              <span>Tach: Buy in Shop</span>
-            </div>
-          )}
-        </div>
-
-        {/* CHT Temp Gauge (Gated by hasChtGauge) */}
-        <div className="border-4 border-black bg-zinc-950 p-3 text-white shadow-[4px_4px_0px_#000]">
-          <div className="flex items-center justify-between text-[11px] font-black uppercase text-zinc-400">
-            <span>Cyl Head Temp</span>
-            <Flame className="h-3.5 w-3.5 text-orange-400" />
-          </div>
-          {ride.hasChtGauge ? (
-            <>
-              <div className="mt-1 flex items-baseline gap-1">
-                <span
-                  className={`text-2xl font-black tabular-nums ${
-                    ride.chtC >= 205
-                      ? "text-red-400"
-                      : ride.chtC >= 175
-                        ? "text-orange-400"
-                        : "text-emerald-400"
-                  }`}
-                >
-                  {Math.round(ride.chtC)}°C
-                </span>
-              </div>
-              <div className="mt-2 h-2.5 w-full overflow-hidden border-2 border-black bg-zinc-800">
-                <div
-                  className={`h-full transition-all duration-150 ${
-                    ride.chtC >= 205
-                      ? "bg-red-500"
-                      : ride.chtC >= 175
-                        ? "bg-orange-400"
-                        : "bg-emerald-400"
-                  }`}
-                  style={{ width: `${chtPct}%` }}
-                />
-              </div>
-            </>
-          ) : (
-            <div className="mt-2 flex items-center gap-1.5 text-xs font-black uppercase text-zinc-500">
-              <Lock className="h-4 w-4 shrink-0" />
-              <span>CHT: Buy in Shop</span>
-            </div>
-          )}
-        </div>
-
-        {/* Stamina & Fuel Bowl */}
-        <div className="border-4 border-black bg-zinc-950 p-3 text-white shadow-[4px_4px_0px_#000]">
-          <div className="flex items-center justify-between text-[11px] font-black uppercase text-zinc-400">
-            <span>Stamina / Bowl</span>
-            <Fuel className="h-3.5 w-3.5 text-cyan-400" />
-          </div>
-          <div className="mt-1.5 space-y-1.5">
-            <div>
-              <div className="flex justify-between text-[10px] font-bold uppercase text-zinc-300">
-                <span>Rider Stamina</span>
-                <span>{Math.round(ride.stamina)}%</span>
-              </div>
-              <div className="h-2 w-full border border-black bg-zinc-800">
-                <div
-                  className="h-full bg-emerald-400"
-                  style={{ width: `${Math.min(100, Math.max(0, ride.stamina))}%` }}
-                />
-              </div>
-            </div>
-            {ride.hasStethoscope ? (
-              <div>
-                <div className="flex justify-between text-[10px] font-bold uppercase text-zinc-300">
-                  <span>Carb Fuel Bowl</span>
-                  <span>{Math.round(ride.fuelBowlPct)}%</span>
-                </div>
-                <div className="h-2 w-full border border-black bg-zinc-800">
-                  <div
-                    className={`h-full ${
-                      ride.fuelBowlPct < 25 ? "bg-red-500" : "bg-cyan-400"
-                    }`}
-                    style={{
-                      width: `${Math.min(100, Math.max(0, ride.fuelBowlPct))}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="border border-zinc-800 bg-black/60 px-2 py-1 text-[10px] font-bold uppercase text-zinc-400">
-                FUEL FLOW: LISTEN FOR SPUTTER
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Choke & Kill Switch Indicators */}
-        <div className="col-span-2 flex flex-col justify-between border-4 border-black bg-zinc-950 p-3 text-white shadow-[4px_4px_0px_#000] sm:col-span-4 lg:col-span-1">
-          <div className="text-[11px] font-black uppercase text-zinc-400">
-            Carb & Ignition
-          </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-1">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                handleToggleChoke();
-              }}
-              className={`border-2 border-black px-2 py-1 text-xs font-black uppercase ${
-                ride.choke
-                  ? "bg-cyan-400 text-black"
-                  : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
-              }`}
-            >
-              Choke [C]: {ride.choke ? "ON" : "OFF"}
-            </button>
-            <button
-              type="button"
-              onContextMenu={(e) => e.preventDefault()}
-              onPointerDown={(e) => handleHoldPointerDown("killSwitch", e)}
-              onPointerUp={(e) => handleHoldPointerRelease("killSwitch", e)}
-              onPointerLeave={(e) => handleHoldPointerRelease("killSwitch", e)}
-              onPointerCancel={(e) => handleHoldPointerRelease("killSwitch", e)}
-              onLostPointerCapture={() => setHoldButton("killSwitch", false)}
-              className={`touch-none border-2 border-black px-2 py-1 text-xs font-black uppercase ${
-                touchState.killSwitch
-                  ? "bg-red-500 text-white"
-                  : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
-              }`}
-            >
-              Kill / Plug Chop [K]
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Desktop Touch & Mouse Cockpit Controls */}
-      <div className="hidden flex-wrap items-stretch justify-between gap-2.5 border-4 border-black bg-[#FFD700] p-2.5 shadow-[5px_5px_0px_#000] md:flex">
-        {/* Left Controls: Brake, Swerve, Clutch, Kickstart */}
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Desktop Slim Dark Tactile Control Bar */}
+      <div className="hidden shrink-0 flex-wrap items-center justify-between gap-2 rounded-[2px] border border-cream/15 bg-[#141210] px-2.5 py-2 md:flex">
+        {/* Left: Brake, Swerve, Clutch, Kick */}
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onContextMenu={(e) => e.preventDefault()}
@@ -1529,10 +1520,10 @@ export function RideView() {
             onPointerLeave={(e) => handleHoldPointerRelease("brake", e)}
             onPointerCancel={(e) => handleHoldPointerRelease("brake", e)}
             onLostPointerCapture={() => setHoldButton("brake", false)}
-            className={`touch-none border-[3px] border-black px-4 py-3 text-xs font-black uppercase shadow-[3px_3px_0px_#000] sm:text-sm ${
+            className={`touch-none rounded-[2px] border px-3 py-2 font-mono text-xs font-bold uppercase transition-colors ${
               touchState.brake || ride.brake
-                ? "translate-x-[2px] translate-y-[2px] bg-red-600 text-white shadow-none"
-                : "bg-white text-black hover:bg-zinc-100"
+                ? "border-red-400 bg-red-600 text-white"
+                : "border-cream/20 bg-[#1B1916] text-cream hover:border-cream/40"
             }`}
           >
             Brake [S]
@@ -1545,15 +1536,15 @@ export function RideView() {
               handleSwerve();
             }}
             aria-label={`Swerve lane [A/D] (currently ${currentLaneLabel})`}
-            className={`inline-flex touch-none items-center gap-1.5 border-[3px] border-black px-3.5 py-3 text-xs font-black uppercase shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] sm:text-sm ${
+            className={`inline-flex touch-none items-center gap-1.5 rounded-[2px] border px-3 py-2 font-mono text-xs font-bold uppercase transition-colors ${
               potholeThreat
-                ? "animate-pulse bg-amber-400 text-black"
-                : "bg-cyan-300 text-black hover:bg-cyan-200"
+                ? "animate-pulse border-amber bg-amber text-[#0D0C0A]"
+                : "border-cyan-500/50 bg-cyan-950/50 text-cyan-200 hover:border-cyan-400"
             }`}
           >
-            <ArrowUpDown className="h-4 w-4 shrink-0" />
+            <ArrowUpDown className="h-3.5 w-3.5 shrink-0" />
             <span>Swerve [A/D]</span>
-            <span className="bg-black px-1.5 py-0.5 text-[10px] font-black text-[#FFD700]">
+            <span className="rounded-[1px] bg-black/60 px-1 py-0.5 text-[10px] text-amber">
               {currentLaneLabel}
             </span>
           </button>
@@ -1566,12 +1557,12 @@ export function RideView() {
             onPointerLeave={(e) => handleHoldPointerRelease("clutch", e)}
             onPointerCancel={(e) => handleHoldPointerRelease("clutch", e)}
             onLostPointerCapture={() => setHoldButton("clutch", false)}
-            className={`touch-none border-[3px] border-black px-4 py-3 text-xs font-black uppercase shadow-[3px_3px_0px_#000] sm:text-sm ${
+            className={`touch-none rounded-[2px] border px-3 py-2 font-mono text-xs font-bold uppercase transition-colors ${
               touchState.clutch || ride.clutchPulled
-                ? "translate-x-[2px] translate-y-[2px] bg-orange-500 text-black shadow-none"
+                ? "border-orange-400 bg-orange-500 text-[#0D0C0A]"
                 : seizeUrgent
-                  ? "animate-pulse bg-red-600 text-white"
-                  : "bg-white text-black hover:bg-zinc-100"
+                  ? "animate-pulse border-red-400 bg-red-600 text-white"
+                  : "border-cream/20 bg-[#1B1916] text-cream hover:border-cream/40"
             }`}
           >
             Clutch [Q]
@@ -1584,31 +1575,60 @@ export function RideView() {
               handleKickstart();
             }}
             disabled={ride.seizedHard}
-            className={`touch-none border-[3px] border-black px-3.5 py-3 text-xs font-black uppercase shadow-[3px_3px_0px_#000] sm:text-sm ${
+            className={`touch-none rounded-[2px] border px-3 py-2 font-mono text-xs font-bold uppercase transition-colors ${
               ride.seizedHard
-                ? "cursor-not-allowed bg-zinc-400 text-zinc-700"
-                : "bg-zinc-950 text-[#FFD700] active:translate-x-[2px] active:translate-y-[2px]"
+                ? "cursor-not-allowed border-cream/10 bg-[#0A0908] text-ink-muted-dark/40"
+                : "border-amber/40 bg-[#0A0908] text-amber hover:border-amber"
             }`}
           >
             Kick [R]
           </button>
         </div>
 
-        {/* Center Keyboard Legend (Desktop) */}
-        <div className="hidden items-center text-[11px] font-black uppercase tracking-tight text-black xl:flex">
-          W/↑ Throttle • S/↓ Brake • A/D Swerve • Space Tuck • P Pedal • Q Clutch
-          • C Choke • Hold K @ WOT = Plug Chop
+        {/* Center: Carb / Ignition Switches */}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              handleToggleChoke();
+            }}
+            className={`rounded-[2px] border px-2.5 py-2 font-mono text-[11px] font-bold uppercase transition-colors ${
+              ride.choke
+                ? "border-cyan-400 bg-cyan-400 text-[#0D0C0A]"
+                : "border-cream/15 bg-[#0A0908] text-cream/80 hover:border-cyan-400/60"
+            }`}
+          >
+            Choke [C]: {ride.choke ? "ON" : "OFF"}
+          </button>
+
+          <button
+            type="button"
+            onContextMenu={(e) => e.preventDefault()}
+            onPointerDown={(e) => handleHoldPointerDown("killSwitch", e)}
+            onPointerUp={(e) => handleHoldPointerRelease("killSwitch", e)}
+            onPointerLeave={(e) => handleHoldPointerRelease("killSwitch", e)}
+            onPointerCancel={(e) => handleHoldPointerRelease("killSwitch", e)}
+            onLostPointerCapture={() => setHoldButton("killSwitch", false)}
+            className={`touch-none rounded-[2px] border px-2.5 py-2 font-mono text-[11px] font-bold uppercase transition-colors ${
+              touchState.killSwitch
+                ? "border-red-400 bg-red-600 text-white"
+                : "border-cream/15 bg-[#0A0908] text-cream/80 hover:border-red-400/60"
+            }`}
+          >
+            Plug Chop [K]
+          </button>
         </div>
 
-        {/* Right Controls: Pedal, Tuck, Throttle */}
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+        {/* Right: Pedal, Tuck, Throttle */}
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={(e) => {
               e.currentTarget.blur();
               handlePedalPulse();
             }}
-            className="touch-none border-[3px] border-black bg-cyan-300 px-4 py-3 text-xs font-black uppercase text-black shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] sm:text-sm"
+            className="touch-none rounded-[2px] border border-cyan-500/50 bg-cyan-950/50 px-3 py-2 font-mono text-xs font-bold uppercase text-cyan-200 hover:border-cyan-400 active:translate-y-0.5"
           >
             Pedal [P]
           </button>
@@ -1621,10 +1641,10 @@ export function RideView() {
             onPointerLeave={(e) => handleHoldPointerRelease("tuck", e)}
             onPointerCancel={(e) => handleHoldPointerRelease("tuck", e)}
             onLostPointerCapture={() => setHoldButton("tuck", false)}
-            className={`touch-none border-[3px] border-black px-4 py-3 text-xs font-black uppercase shadow-[3px_3px_0px_#000] sm:text-sm ${
+            className={`touch-none rounded-[2px] border px-3 py-2 font-mono text-xs font-bold uppercase transition-colors ${
               touchState.tuck || ride.tuck
-                ? "translate-x-[2px] translate-y-[2px] bg-emerald-400 text-black shadow-none"
-                : "bg-white text-black hover:bg-zinc-100"
+                ? "border-emerald-400 bg-emerald-400 text-[#0D0C0A]"
+                : "border-cream/20 bg-[#1B1916] text-cream hover:border-cream/40"
             }`}
           >
             Tuck [Space]
@@ -1638,13 +1658,13 @@ export function RideView() {
             onPointerLeave={(e) => handleHoldPointerRelease("throttle", e)}
             onPointerCancel={(e) => handleHoldPointerRelease("throttle", e)}
             onLostPointerCapture={() => setHoldButton("throttle", false)}
-            className={`min-w-[130px] touch-none border-[3px] border-black px-5 py-3 text-xs font-black uppercase shadow-[3px_3px_0px_#000] sm:text-sm ${
+            className={`min-w-[132px] touch-none rounded-[2px] border-2 px-4 py-2 font-mono text-xs font-bold uppercase transition-colors ${
               touchState.throttle || ride.throttle > 0.1
-                ? "translate-x-[2px] translate-y-[2px] bg-emerald-500 text-black shadow-none"
-                : "bg-black text-[#FFD700] hover:bg-zinc-900"
+                ? "border-emerald-400 bg-emerald-500 text-[#0D0C0A]"
+                : "border-amber bg-amber text-[#0D0C0A] hover:bg-amber-bright"
             }`}
           >
-            Throttle [W] {Math.round(ride.throttle * 100)}%
+            Gas [W] {Math.round(ride.throttle * 100)}%
           </button>
         </div>
       </div>

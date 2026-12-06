@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   Flame,
   LogOut,
   MapPin,
@@ -426,6 +427,7 @@ export function SimulatorRoot() {
     lastRideSummary,
     lastActionNotice,
     bikeVerdict,
+    selectBike,
     setPhase,
     clearNotice,
     dismissRideSummary,
@@ -435,6 +437,8 @@ export function SimulatorRoot() {
   const [showTitleScreen, setShowTitleScreen] = useState(true);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const [bikeMenuOpen, setBikeMenuOpen] = useState(false);
+  const bikeMenuRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
 
   const bike = getActiveBike(save);
@@ -446,7 +450,23 @@ export function SimulatorRoot() {
   // Scroll the internal game viewport to top when switching bays
   useEffect(() => {
     viewportRef.current?.scrollTo({ top: 0, behavior: "instant" });
+    setBikeMenuOpen(false);
   }, [viewGroup]);
+
+  // Close bike switcher menu on outside click
+  useEffect(() => {
+    if (!bikeMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        bikeMenuRef.current &&
+        !bikeMenuRef.current.contains(e.target as Node)
+      ) {
+        setBikeMenuOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, [bikeMenuOpen]);
 
   // Game keyboard shortcuts: 1-5 switch game modes, ESC toggles pause menu, Enter starts from title
   useEffect(() => {
@@ -647,41 +667,142 @@ export function SimulatorRoot() {
             RAN WHEN PARKED
           </span>
 
-          {/* Active Bike LED Chip */}
-          <div className="inline-flex min-w-0 items-center gap-1.5 rounded-[2px] border border-cream/15 bg-[#0A0908] px-2 py-1 font-mono text-[11px] text-cream/90">
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-[1px] border border-cream/60"
-              style={{ backgroundColor: bike.colorHex }}
-              aria-hidden="true"
-            />
-            <span className="max-w-[115px] truncate sm:max-w-[180px]">
-              {bike.nickname}
-            </span>
-            {bikeVerdict === "acting-up" ? (
-              <span
-                className="relative inline-flex h-2 w-2 shrink-0"
-                title="Acting up — last ride showed symptoms"
+          {/* Active Bike LED Chip / Global Fleet Switcher */}
+          <div ref={bikeMenuRef} className="relative">
+            {save.bikes.length > 1 && !hideChrome ? (
+              <button
+                type="button"
+                onClick={() => setBikeMenuOpen((open) => !open)}
+                aria-expanded={bikeMenuOpen}
+                aria-haspopup="listbox"
+                title="Switch active moped"
+                className="inline-flex min-w-0 items-center gap-1.5 rounded-[2px] border border-cream/20 bg-[#0A0908] px-2.5 py-1 font-mono text-[11px] text-cream/95 transition-colors hover:border-amber hover:text-amber"
               >
                 <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-[1px] border border-cream/60"
+                  style={{ backgroundColor: bike.colorHex }}
                   aria-hidden="true"
-                  className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber opacity-75 motion-reduce:animate-none"
                 />
-                <span
+                <span className="max-w-[110px] truncate sm:max-w-[170px]">
+                  {bike.nickname}
+                </span>
+                {bikeVerdict === "acting-up" ? (
+                  <span
+                    className="relative inline-flex h-2 w-2 shrink-0"
+                    title="Acting up — last ride showed symptoms"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber opacity-75 motion-reduce:animate-none"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="relative inline-flex h-2 w-2 rounded-full bg-amber"
+                    />
+                  </span>
+                ) : bikeVerdict === "ran-clean" ? (
+                  <span
+                    className="inline-flex h-2 w-2 shrink-0 rounded-full bg-emerald-400"
+                    title="Ran clean on last ride"
+                  />
+                ) : (
+                  <span
+                    className="inline-flex h-2 w-2 shrink-0 rounded-full bg-cyan-400/80"
+                    title="Untested — take a ride"
+                  />
+                )}
+                <ChevronDown
+                  className={`h-3 w-3 shrink-0 text-ink-muted-dark transition-transform ${bikeMenuOpen ? "rotate-180 text-amber" : ""}`}
                   aria-hidden="true"
-                  className="relative inline-flex h-2 w-2 rounded-full bg-amber"
                 />
-                <span className="sr-only">Acting up on last ride</span>
-              </span>
-            ) : bikeVerdict === "ran-clean" ? (
-              <span
-                className="inline-flex h-2 w-2 shrink-0 rounded-full bg-emerald-400"
-                title="Ran clean on last ride"
-              />
+              </button>
             ) : (
-              <span
-                className="inline-flex h-2 w-2 shrink-0 rounded-full bg-cyan-400/80"
-                title="Untested — take a ride"
-              />
+              <div className="inline-flex min-w-0 items-center gap-1.5 rounded-[2px] border border-cream/15 bg-[#0A0908] px-2 py-1 font-mono text-[11px] text-cream/90">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-[1px] border border-cream/60"
+                  style={{ backgroundColor: bike.colorHex }}
+                  aria-hidden="true"
+                />
+                <span className="max-w-[115px] truncate sm:max-w-[180px]">
+                  {bike.nickname}
+                </span>
+                {bikeVerdict === "acting-up" ? (
+                  <span
+                    className="relative inline-flex h-2 w-2 shrink-0"
+                    title="Acting up — last ride showed symptoms"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber opacity-75 motion-reduce:animate-none"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="relative inline-flex h-2 w-2 rounded-full bg-amber"
+                    />
+                    <span className="sr-only">Acting up on last ride</span>
+                  </span>
+                ) : bikeVerdict === "ran-clean" ? (
+                  <span
+                    className="inline-flex h-2 w-2 shrink-0 rounded-full bg-emerald-400"
+                    title="Ran clean on last ride"
+                  />
+                ) : (
+                  <span
+                    className="inline-flex h-2 w-2 shrink-0 rounded-full bg-cyan-400/80"
+                    title="Untested — take a ride"
+                  />
+                )}
+              </div>
+            )}
+
+            {bikeMenuOpen && save.bikes.length > 1 && !hideChrome && (
+              <div
+                role="listbox"
+                aria-label="Select active moped"
+                className="absolute left-0 top-full z-40 mt-1.5 w-60 rounded-[2px] border border-amber/50 bg-[#141210] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.85)]"
+              >
+                <div className="px-2 pb-1 pt-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted-dark">
+                  Fleet ({save.bikes.length} Bikes)
+                </div>
+                <div className="space-y-1">
+                  {save.bikes.map((candidate) => {
+                    const active = candidate.id === bike.id;
+                    return (
+                      <button
+                        key={candidate.id}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => {
+                          selectBike(candidate.id);
+                          setBikeMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 rounded-[2px] border px-2.5 py-2 text-left font-mono text-[11px] transition-colors ${
+                          active
+                            ? "border-amber bg-amber text-[#0D0C0A] font-bold"
+                            : "border-transparent bg-[#0D0C0A] text-cream hover:border-cream/25"
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-[1px] border border-black/60"
+                            style={{ backgroundColor: candidate.colorHex }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{candidate.nickname}</span>
+                        </span>
+                        <span
+                          className={`shrink-0 text-[10px] tabular-nums ${
+                            active ? "text-[#0D0C0A]/80" : "text-ink-muted-dark"
+                          }`}
+                        >
+                          #{candidate.tuning.mainJet}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -784,7 +905,7 @@ export function SimulatorRoot() {
           ref={viewportRef}
           className={
             hideChrome
-              ? "fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden overscroll-none bg-[#0D0C0A] p-0 md:static md:inset-auto md:z-auto md:flex-1 md:overflow-y-auto md:p-4"
+              ? "fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden overscroll-none bg-[#0D0C0A] p-0 md:static md:inset-auto md:z-auto md:h-full md:flex-1 md:overflow-hidden md:p-2"
               : "relative min-h-0 flex-1 overflow-y-auto bg-[#0D0C0A] px-3 py-4 pb-20 sm:px-5 sm:py-5 md:pb-6"
           }
         >

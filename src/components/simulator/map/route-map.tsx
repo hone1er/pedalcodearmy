@@ -5,21 +5,23 @@ import {
   ArrowRight,
   CheckCircle2,
   Coffee,
+  Droplets,
   Lock,
   MapPin,
   Moon,
   Mountain,
+  Power,
   Sparkles,
   Sun,
   Sunrise,
   Sunset,
   Thermometer,
   TrafficCone,
-  Wrench,
+  Trophy,
   Zap,
 } from "lucide-react";
 import type { RouteMedal, RouteSpec } from "@/lib/simulator/contract";
-import { ROUTES } from "@/lib/simulator/ride/routes";
+import { ROUTE_PAR_SEC, ROUTES } from "@/lib/simulator/ride/routes";
 import { getActiveBike, useSimStore } from "@/lib/simulator/store/sim-store";
 
 export const ROUTE_MEDAL_ORDER: RouteMedal[] = [
@@ -42,26 +44,39 @@ export function getRouteMedalMeta(
       return {
         label: "Cleared",
         icon: CheckCircle2,
-        className: "border-emerald-400 bg-emerald-950/80 text-emerald-200",
+        className: "border-emerald-500/60 bg-emerald-950/60 text-emerald-200",
       };
     case "speed":
       return {
         label: "Speed",
         icon: Zap,
-        className: "border-[#FFD700] bg-[#FFD700]/15 text-[#FFD700]",
+        className: "border-amber/60 bg-amber/15 text-amber",
       };
     case "cool-head":
       return {
         label: "Cool Head",
         icon: Thermometer,
-        className: "border-cyan-400 bg-cyan-950/80 text-cyan-200",
+        className: "border-cyan-400/60 bg-cyan-950/60 text-cyan-200",
       };
     case "hot-coffee":
       return {
         label: hasCoffeeCup ? "Hot Coffee" : "Clean Run",
         icon: hasCoffeeCup ? Coffee : Sparkles,
-        className: "border-orange-400 bg-orange-950/80 text-orange-200",
+        className: "border-orange-400/60 bg-orange-950/60 text-orange-200",
       };
+  }
+}
+
+function getMedalTargetText(medal: RouteMedal, route: RouteSpec): string {
+  switch (medal) {
+    case "finished":
+      return "Finish route";
+    case "speed":
+      return `≤ ${ROUTE_PAR_SEC[route.id]}s`;
+    case "cool-head":
+      return "CHT < 190°C";
+    case "hot-coffee":
+      return route.hasCoffeeCup ? "Keep coffee hot" : "No breakdowns";
   }
 }
 
@@ -71,19 +86,19 @@ const DIFFICULTY_STYLES: Record<
 > = {
   chill: {
     label: "CHILL",
-    className: "border-emerald-400 bg-emerald-950/70 text-emerald-200",
+    className: "border-emerald-500/60 bg-emerald-950/50 text-emerald-300",
   },
   tricky: {
     label: "TRICKY",
-    className: "border-[#FFD700] bg-[#FFD700]/15 text-[#FFD700]",
+    className: "border-amber/60 bg-amber/15 text-amber",
   },
   spicy: {
     label: "SPICY",
-    className: "border-orange-500 bg-orange-950/70 text-orange-200",
+    className: "border-orange-500/60 bg-orange-950/50 text-orange-300",
   },
   "send-it": {
     label: "SEND IT",
-    className: "border-red-500 bg-red-950/80 text-red-200",
+    className: "border-red-500/70 bg-red-950/60 text-red-300",
   },
 };
 
@@ -146,7 +161,8 @@ function buildElevationGraph(route: RouteSpec): {
   const elevSpan = Math.max(12, maxElev - minElev);
 
   const mapped: ElevationPoint[] = rawPoints.map((p) => {
-    const x = padX + (Math.min(p.dist, totalDist) / totalDist) * (width - padX * 2);
+    const x =
+      padX + (Math.min(p.dist, totalDist) / totalDist) * (width - padX * 2);
     const normElev = (p.elev - minElev) / elevSpan;
     const y = height - padBottom - normElev * (height - padTop - padBottom);
     return {
@@ -174,98 +190,167 @@ function buildElevationGraph(route: RouteSpec): {
 }
 
 export function RouteMap() {
-  const { save, bikeVerdict, startRide, setPhase } = useSimStore();
+  const {
+    save,
+    bikeVerdict,
+    startRide,
+    toggleKillSwitch,
+    addPremixOil,
+    setPhase,
+  } = useSimStore();
   const bike = getActiveBike(save);
 
-  const readinessWarnings: Array<{ id: string; text: string }> = [];
+  const totalPossibleMedals = ROUTES.length * ROUTE_MEDAL_ORDER.length;
+  const totalEarnedMedals = ROUTES.reduce(
+    (sum, r) => sum + (save.routeMedals?.[r.id]?.length ?? 0),
+    0,
+  );
+  const medalProgressPct = Math.round(
+    (totalEarnedMedals / Math.max(1, totalPossibleMedals)) * 100,
+  );
+
+  const hasPreFlightBlockers =
+    bike.tuning.killSwitchOn || !bike.tuning.hasPremixOil;
+
+  const readinessNotes: Array<{ id: string; text: string }> = [];
   if (bike.tuning.killSwitchOn) {
-    readinessWarnings.push({
+    readinessNotes.push({
       id: "kill-switch",
-      text: "Heads up: Your kill switch is flipped to OFF (KILLED) in the garage — flip it to RUN before rolling out!",
+      text: "Kill switch is OFF (KILLED) — flip it to RUN before rolling out.",
     });
   }
   if (!bike.tuning.hasPremixOil) {
-    readinessWarnings.push({
+    readinessNotes.push({
       id: "premix-oil",
-      text: "Danger: You haven't added 2-stroke premix oil to the tank yet — riding on straight gas will seize the piston!",
+      text: "No 2-stroke premix oil in the tank — riding on straight gas will seize the piston.",
     });
   }
-  if (readinessWarnings.length === 0) {
+  if (readinessNotes.length === 0) {
     if (bikeVerdict === "acting-up") {
-      readinessWarnings.push({
+      readinessNotes.push({
         id: "acting-up",
-        text: "Last ride showed symptoms — listen closely on the road.",
+        text: "Last ride showed symptoms — listen closely on the road and pull the plug back in the bay.",
       });
     } else if (bikeVerdict === "untested") {
-      readinessWarnings.push({
+      readinessNotes.push({
         id: "untested",
-        text: "Freshly wrenched — roll out to see how it runs.",
+        text: "Freshly wrenched — roll out on a shakedown to see how this setup pulls.",
       });
     }
   }
 
   return (
-    <div className="space-y-6">
-      {/* East Bay Route Map Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-4 border-[#FFD700] bg-zinc-950 p-5 shadow-[6px_6px_0px_0px_#FFD700]">
-        <div>
-          <span className="inline-flex items-center gap-1.5 border-2 border-[#FFD700] bg-[#FFD700] px-2.5 py-0.5 text-[11px] font-black uppercase tracking-widest text-black">
-            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-            510 Street Routes
-          </span>
-          <h2
-            className="mt-2 text-4xl tracking-wider text-[#FFD700] sm:text-5xl"
-            style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
-          >
-            EAST BAY ROUTE MAP
-          </h2>
-          <p className="mt-1 text-sm text-zinc-300">
-            Pick a run to shakedown{" "}
-            <strong className="text-white">{bike.nickname}</strong>. Listen to
-            the exhaust note, watch smoke and temperature, and finish routes to
-            stack cash &amp; rep.
-          </p>
-        </div>
+    <div className="space-y-5">
+      {/* Console Header + East Bay Medal Progress Bar */}
+      <div className="rounded-[2px] border border-cream/15 bg-[#141210] p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-amber/40 bg-amber/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-amber">
+              <MapPin className="h-3 w-3" aria-hidden="true" />
+              510 Street Shakedowns
+            </span>
+            <h2 className="mt-2 font-display text-4xl font-extrabold uppercase leading-none tracking-wide text-cream">
+              East Bay Route Map
+            </h2>
+            <p className="mt-1.5 max-w-2xl text-sm text-ink-muted-dark">
+              Shakedown <strong className="text-cream">{bike.nickname}</strong>{" "}
+              across Oakland &amp; Berkeley. Listen to the exhaust note, watch
+              head temp, and stack medals for cash &amp; rep.
+            </p>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setPhase("GARAGE")}
-          className="inline-flex items-center gap-2 border-2 border-zinc-500 bg-black px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white transition-colors hover:border-[#FFD700] hover:text-[#FFD700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
-        >
-          <Wrench className="h-4 w-4" aria-hidden="true" />
-          Back to Garage
-        </button>
+          {/* Medal Progress Telemetry Module */}
+          <div className="min-w-[220px] rounded-[2px] border border-cream/15 bg-[#0A0908] p-3">
+            <div className="flex items-center justify-between gap-3 font-mono text-[11px] font-bold uppercase">
+              <span className="inline-flex items-center gap-1.5 text-amber">
+                <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                East Bay Medals
+              </span>
+              <span
+                className="tabular-nums text-cream"
+                style={{
+                  fontFamily: "var(--font-orbitron), Orbitron, monospace",
+                }}
+              >
+                {totalEarnedMedals}/{totalPossibleMedals}
+              </span>
+            </div>
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-[1px] bg-cream/10">
+              <div
+                className="h-full bg-amber transition-all duration-300"
+                style={{ width: `${medalProgressPct}%` }}
+              />
+            </div>
+            <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] uppercase text-ink-muted-dark">
+              <span>
+                {save.completedRoutes.length}/{ROUTES.length} Routes Cleared
+              </span>
+              <span>{medalProgressPct}%</span>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Pre-Ride Readiness Strip */}
-      {readinessWarnings.length > 0 && (
+      {/* Pre-Flight Readiness Bar with 1-Click Fixes */}
+      {readinessNotes.length > 0 && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 border-2 border-amber-400 bg-amber-950/40 px-4 py-3 text-xs text-amber-100"
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-[2px] border px-4 py-3 text-xs ${
+            hasPreFlightBlockers
+              ? "border-red-500/70 bg-red-950/35 text-red-100"
+              : "border-amber/50 bg-amber/10 text-amber-100"
+          }`}
         >
-          <ul className="space-y-1.5">
-            {readinessWarnings.map((warning) => (
-              <li key={warning.id} className="flex items-start gap-2.5">
+          <ul className="space-y-1">
+            {readinessNotes.map((warning) => (
+              <li key={warning.id} className="flex items-start gap-2">
                 <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-300"
+                  className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                    hasPreFlightBlockers ? "text-red-400" : "text-amber"
+                  }`}
                   aria-hidden="true"
                 />
-                <span className="font-bold">{warning.text}</span>
+                <span className="font-medium">{warning.text}</span>
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={() => setPhase("GARAGE")}
-            className="border-2 border-amber-300 bg-black px-3 py-1 text-[11px] font-black uppercase text-amber-200 hover:bg-amber-300 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-          >
-            Check in Garage
-          </button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {bike.tuning.killSwitchOn && (
+              <button
+                type="button"
+                onClick={toggleKillSwitch}
+                className="inline-flex items-center gap-1.5 rounded-[2px] border border-amber bg-amber px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright"
+              >
+                <Power className="h-3.5 w-3.5" aria-hidden="true" />
+                Flip Kill Switch → RUN
+              </button>
+            )}
+            {!bike.tuning.hasPremixOil && (
+              <button
+                type="button"
+                onClick={addPremixOil}
+                className="inline-flex items-center gap-1.5 rounded-[2px] border border-amber bg-amber px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright"
+              >
+                <Droplets className="h-3.5 w-3.5" aria-hidden="true" />
+                Add 2T Premix Oil
+              </button>
+            )}
+            {!hasPreFlightBlockers && (
+              <button
+                type="button"
+                onClick={() => setPhase("GARAGE")}
+                className="rounded-[2px] border border-amber/60 bg-[#0A0908] px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-amber hover:bg-amber hover:text-[#0D0C0A]"
+              >
+                Open Garage
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       {/* 4 East Bay Routes Grid */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {ROUTES.map((route) => {
           const cleared = save.completedRoutes.includes(route.id);
           const locked = save.rep < route.repRequired;
@@ -283,87 +368,94 @@ export function RouteMap() {
           return (
             <article
               key={route.id}
-              className={`flex flex-col justify-between border-4 bg-zinc-950 p-5 ${
+              className={`flex flex-col justify-between rounded-[2px] border bg-[#141210] p-5 transition-colors ${
                 locked
-                  ? "border-zinc-800 opacity-80"
+                  ? "border-cream/10 opacity-75"
                   : cleared
-                    ? "border-emerald-500/80 shadow-[6px_6px_0px_0px_rgba(16,185,129,0.5)]"
-                    : "border-[#FFD700] shadow-[6px_6px_0px_0px_#FFD700]"
+                    ? "border-emerald-500/45 hover:border-emerald-400/70"
+                    : "border-cream/20 hover:border-amber/60"
               }`}
             >
               <div>
                 {/* Top badges */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className={`border-2 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest ${diff.className}`}
+                      className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${diff.className}`}
                     >
                       {diff.label}
                     </span>
-                    <span className="inline-flex items-center gap-1 border border-zinc-700 bg-black px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-300">
-                      <TimeIcon className="h-3 w-3 text-[#FFD700]" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-cream/15 bg-[#0A0908] px-2 py-0.5 font-mono text-[10px] uppercase text-cream/80">
+                      <TimeIcon
+                        className="h-3 w-3 text-amber"
+                        aria-hidden="true"
+                      />
                       {timeInfo.label}
                     </span>
                   </div>
-                  {cleared && (
-                    <span className="inline-flex items-center gap-1 border-2 border-emerald-400 bg-emerald-950 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-200">
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                      Cleared
-                    </span>
-                  )}
+                  <span className="font-mono text-[10px] font-bold uppercase text-ink-muted-dark tabular-nums">
+                    {earnedMedals.length}/4 Medals
+                  </span>
                 </div>
 
                 {/* Title & Description */}
-                <h3
-                  className="mt-3 text-3xl tracking-wider text-[#FFD700]"
-                  style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
-                >
+                <h3 className="mt-3 font-display text-3xl font-extrabold uppercase leading-none tracking-wide text-cream">
                   {route.name}
                 </h3>
-                <p className="text-xs font-black uppercase tracking-wider text-zinc-400">
+                <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-amber">
                   {route.subtitle}
                 </p>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-200">
+                <p className="mt-2 text-xs leading-relaxed text-ink-muted-dark sm:text-sm">
                   {route.description}
                 </p>
 
-                {/* Earned Route Medals */}
-                {earnedMedals.length > 0 && (
-                  <div
-                    aria-label="Earned route medals"
-                    className="mt-3 flex flex-wrap gap-1.5"
-                  >
-                    {ROUTE_MEDAL_ORDER.filter((m) =>
-                      earnedMedals.includes(m),
-                    ).map((medal) => {
-                      const meta = getRouteMedalMeta(medal, route.hasCoffeeCup);
-                      const MedalIcon = meta.icon;
-                      return (
-                        <span
-                          key={medal}
-                          className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-black uppercase ${meta.className}`}
-                        >
-                          <MedalIcon className="h-3 w-3" aria-hidden="true" />
-                          {meta.label}
+                {/* Explicit Medal Unlock Targets (all 4 shown) */}
+                <div
+                  aria-label="Route medal targets"
+                  className="mt-3.5 grid grid-cols-2 gap-1.5"
+                >
+                  {ROUTE_MEDAL_ORDER.map((medal) => {
+                    const earned = earnedMedals.includes(medal);
+                    const meta = getRouteMedalMeta(medal, route.hasCoffeeCup);
+                    const MedalIcon = meta.icon;
+                    return (
+                      <div
+                        key={medal}
+                        className={`flex items-center justify-between gap-1.5 rounded-[2px] border px-2 py-1 font-mono text-[10px] ${
+                          earned
+                            ? meta.className
+                            : "border-cream/10 bg-[#0A0908] text-ink-muted-dark"
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1 font-bold uppercase">
+                          <MedalIcon
+                            className="h-3 w-3 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{meta.label}</span>
                         </span>
-                      );
-                    })}
-                  </div>
-                )}
+                        <span className="shrink-0 text-[9px] opacity-80">
+                          {earned ? "✓" : getMedalTargetText(medal, route)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
 
                 {/* Mini SVG Elevation Profile Graph */}
-                <div className="mt-4 border-2 border-zinc-800 bg-black p-3">
-                  <div className="mb-1 flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-zinc-400">
+                <div className="mt-3.5 rounded-[2px] border border-cream/10 bg-[#0A0908] p-3">
+                  <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted-dark">
                     <span>Elevation Profile</span>
-                    <span className="text-[#FFD700]">
-                      Max Grade: {graph.maxGradePct > 0 ? `+${graph.maxGradePct}%` : "Flat"}
+                    <span className="text-amber">
+                      Max Grade:{" "}
+                      {graph.maxGradePct > 0 ? `+${graph.maxGradePct}%` : "Flat"}
                     </span>
                   </div>
                   <svg
                     viewBox="0 0 280 74"
                     role="img"
                     aria-label={`${route.name} elevation profile with maximum grade ${graph.maxGradePct} percent`}
-                    className="h-20 w-full"
+                    className="h-16 w-full"
                   >
                     <defs>
                       <linearGradient
@@ -373,88 +465,89 @@ export function RouteMap() {
                         x2="0"
                         y2="1"
                       >
-                        <stop offset="0%" stopColor="#FFD700" stopOpacity="0.45" />
-                        <stop offset="100%" stopColor="#FFD700" stopOpacity="0.03" />
+                        <stop offset="0%" stopColor="#E09F1F" stopOpacity="0.4" />
+                        <stop
+                          offset="100%"
+                          stopColor="#E09F1F"
+                          stopOpacity="0.02"
+                        />
                       </linearGradient>
                     </defs>
-                    {/* Baseline */}
                     <line
                       x1="8"
                       y1="64"
                       x2="272"
                       y2="64"
-                      stroke="#27272A"
+                      stroke="#2A2722"
                       strokeWidth="1.5"
                     />
                     <path d={graph.areaPath} fill={`url(#elev-${route.id})`} />
                     <polyline
                       points={graph.polyline}
                       fill="none"
-                      stroke="#FFD700"
-                      strokeWidth="3"
+                      stroke="#E09F1F"
+                      strokeWidth="2.5"
                       strokeLinejoin="round"
                       strokeLinecap="round"
                     />
-                    {/* Stoplight markers */}
                     {graph.stoplightPoints.map((pt, i) => (
-                      <g key={i}>
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r="4.5"
-                          fill="#EF4444"
-                          stroke="#000000"
-                          strokeWidth="1.5"
-                        />
-                      </g>
+                      <circle
+                        key={i}
+                        cx={pt.x}
+                        cy={pt.y}
+                        r="4"
+                        fill="#EF4444"
+                        stroke="#0D0C0A"
+                        strokeWidth="1.5"
+                      />
                     ))}
                   </svg>
                   {landmarks.length > 0 && (
                     <p
                       title={`Landmarks: ${landmarks.join(" → ")}`}
-                      className="mt-1.5 text-[10px] font-bold uppercase leading-relaxed text-zinc-400"
+                      className="mt-1 truncate font-mono text-[10px] uppercase text-ink-muted-dark"
                     >
-                      Landmarks: {landmarks.join(" → ")}
+                      {landmarks.join(" → ")}
                     </p>
                   )}
                 </div>
 
                 {/* Special Mission Callouts */}
-                <div className="mt-3 flex flex-wrap gap-1.5">
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {route.hasCoffeeCup && (
-                    <span className="inline-flex items-center gap-1 border border-amber-400/70 bg-amber-950/40 px-2 py-1 text-[10px] font-black uppercase text-amber-200">
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber/40 bg-amber/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-amber">
                       <Coffee className="h-3 w-3" aria-hidden="true" />
                       Hot Coffee Cup
                     </span>
                   )}
                   {hasStoplights && (
-                    <span className="inline-flex items-center gap-1 border border-red-500/70 bg-red-950/40 px-2 py-1 text-[10px] font-black uppercase text-red-200">
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-red-500/40 bg-red-950/40 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-red-300">
                       <TrafficCone className="h-3 w-3" aria-hidden="true" />
                       Stoplight Idling
                     </span>
                   )}
                   {graph.maxGradePct >= 8 && (
-                    <span className="inline-flex items-center gap-1 border border-orange-500/70 bg-orange-950/40 px-2 py-1 text-[10px] font-black uppercase text-orange-200">
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-orange-500/40 bg-orange-950/40 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-orange-300">
                       <Mountain className="h-3 w-3" aria-hidden="true" />
                       Steep Climb (+{graph.maxGradePct}%)
                     </span>
                   )}
                   {route.timeOfDay === "night" && (
-                    <span className="inline-flex items-center gap-1 border border-cyan-500/70 bg-cyan-950/40 px-2 py-1 text-[10px] font-black uppercase text-cyan-200">
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-cyan-500/40 bg-cyan-950/40 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-cyan-300">
                       <Moon className="h-3 w-3" aria-hidden="true" />
-                      Night Tunnel Blast
+                      Night Tunnel
                     </span>
                   )}
                 </div>
 
                 {/* Distance & Payout Stats */}
-                <div className="mt-4 grid grid-cols-3 gap-2 border-2 border-zinc-800 bg-black p-2.5 text-center">
+                <div className="mt-3.5 grid grid-cols-3 gap-2 rounded-[2px] border border-cream/10 bg-[#0A0908] p-2.5 text-center">
                   <div>
-                    <span className="block text-[10px] font-bold uppercase text-zinc-400">
+                    <span className="block font-mono text-[9px] uppercase text-ink-muted-dark">
                       Distance
                     </span>
                     <span
-                      className="text-xs font-bold text-white tabular-nums"
+                      className="text-xs font-bold tabular-nums text-cream"
                       style={{
                         fontFamily: "var(--font-orbitron), Orbitron, monospace",
                       }}
@@ -462,12 +555,12 @@ export function RouteMap() {
                       {miles} MI
                     </span>
                   </div>
-                  <div className="border-x border-zinc-800">
-                    <span className="block text-[10px] font-bold uppercase text-zinc-400">
-                      Cash Payout
+                  <div className="border-x border-cream/10">
+                    <span className="block font-mono text-[9px] uppercase text-ink-muted-dark">
+                      Cash
                     </span>
                     <span
-                      className="text-xs font-bold text-[#FFD700] tabular-nums"
+                      className="text-xs font-bold tabular-nums text-amber"
                       style={{
                         fontFamily: "var(--font-orbitron), Orbitron, monospace",
                       }}
@@ -476,11 +569,11 @@ export function RouteMap() {
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[10px] font-bold uppercase text-zinc-400">
+                    <span className="block font-mono text-[9px] uppercase text-ink-muted-dark">
                       Street Rep
                     </span>
                     <span
-                      className="text-xs font-bold text-cyan-300 tabular-nums"
+                      className="text-xs font-bold tabular-nums text-cyan-300"
                       style={{
                         fontFamily: "var(--font-orbitron), Orbitron, monospace",
                       }}
@@ -492,23 +585,21 @@ export function RouteMap() {
               </div>
 
               {/* Kickstart & Ride CTA */}
-              <div className="mt-5">
+              <div className="mt-4">
                 {locked ? (
-                  <div className="flex items-center justify-center gap-2 border-2 border-zinc-700 bg-zinc-900 py-3 text-xs font-black uppercase tracking-wider text-zinc-400">
-                    <Lock className="h-4 w-4" aria-hidden="true" />
-                    Locked &bull; Requires {route.repRequired} Rep
+                  <div className="flex items-center justify-center gap-2 rounded-[2px] border border-cream/10 bg-[#0A0908] py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-ink-muted-dark">
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    Requires {route.repRequired} Rep ({save.rep}/
+                    {route.repRequired})
                   </div>
                 ) : (
                   <button
                     type="button"
                     onClick={() => startRide(route.id)}
-                    className="flex w-full items-center justify-center gap-2 border-4 border-[#FFD700] bg-[#FFD700] py-3 text-2xl tracking-wider text-black shadow-[4px_4px_0px_0px_rgba(255,255,255,0.9)] transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-yellow-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700] focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
-                    style={{
-                      fontFamily: "var(--font-bangers), Bangers, cursive",
-                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-[2px] border-2 border-amber bg-amber py-2.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-[#0D0C0A] transition-colors hover:bg-amber-bright"
                   >
-                    KICKSTART &amp; RIDE
-                    <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                    Kickstart &amp; Ride
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
               </div>

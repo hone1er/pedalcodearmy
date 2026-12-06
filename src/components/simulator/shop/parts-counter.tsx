@@ -9,7 +9,6 @@ import {
   ShoppingBag,
   Stethoscope,
   Thermometer,
-  Wrench,
 } from "lucide-react";
 import {
   PulseSynth,
@@ -23,6 +22,7 @@ import type {
   SimBikeMake,
   UpgradeId,
 } from "@/lib/simulator/contract";
+import { computePartDelta } from "@/lib/simulator/economy/build-stats";
 import {
   INSTRUMENT_UPGRADES,
   PARTS_CATALOG,
@@ -108,7 +108,7 @@ function getPartStatChips(part: PartSpec): string[] {
     chips.push(`Spark +${Math.round(part.sparkBonus * 100)}%`);
   }
   if (typeof part.compressionBonus === "number" && part.compressionBonus > 0) {
-    chips.push(`Compression +${Math.round(part.compressionBonus * 100)}%`);
+    chips.push(`Comp +${Math.round(part.compressionBonus * 100)}%`);
   }
   if (typeof part.clutchGrip === "number" && part.clutchGrip > 1) {
     chips.push(`Grip +${Math.round((part.clutchGrip - 1) * 100)}%`);
@@ -123,7 +123,7 @@ function instrumentIcon(id: UpgradeId) {
 }
 
 export function PartsCounter() {
-  const { save, buyPart, buyUpgrade, installPart, setPhase } = useSimStore();
+  const { save, buyPart, buyUpgrade, installPart } = useSimStore();
   const bike = getActiveBike(save);
   const [category, setCategory] = useState<ShopCategory>("all");
   const [compatibleOnly, setCompatibleOnly] = useState(false);
@@ -162,40 +162,26 @@ export function PartsCounter() {
     : [];
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-4 border-[#FFD700] bg-zinc-950 p-5 shadow-[6px_6px_0px_0px_#FFD700]">
-        <div>
-          <span className="inline-flex items-center gap-1.5 border-2 border-[#FFD700] bg-[#FFD700] px-2.5 py-0.5 text-[11px] font-black uppercase tracking-widest text-black">
-            <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-            East Bay Moped Parts Counter
-          </span>
-          <h2
-            className="mt-2 text-4xl tracking-wider text-[#FFD700] sm:text-5xl"
-            style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
-          >
-            JETS, PIPES, KITS &amp; GAUGES
-          </h2>
-          <p className="mt-1 text-sm text-zinc-300">
-            Shopping for{" "}
-            <strong className="text-white">{bike.nickname}</strong> (
-            {MAKE_SHORT[bike.make]}). Parts you buy go straight to your garage
-            toolbox — install them right here or back on the workbench.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setPhase("GARAGE")}
-          className="inline-flex items-center gap-2 border-2 border-zinc-500 bg-black px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white transition-colors hover:border-[#FFD700] hover:text-[#FFD700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
-        >
-          <Wrench className="h-4 w-4" aria-hidden="true" />
-          Back to Garage
-        </button>
+    <div className="space-y-5">
+      {/* Speed Shop Console Header */}
+      <div className="rounded-[2px] border border-cream/15 bg-[#141210] p-5">
+        <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-amber/40 bg-amber/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-amber">
+          <ShoppingBag className="h-3 w-3" aria-hidden="true" />
+          Speed Shop Counter
+        </span>
+        <h2 className="mt-2 font-display text-4xl font-extrabold uppercase leading-none tracking-wide text-cream">
+          Jets, Pipes, Kits &amp; Gauges
+        </h2>
+        <p className="mt-1.5 max-w-2xl text-sm text-ink-muted-dark">
+          Shopping for{" "}
+          <strong className="text-cream">{bike.nickname}</strong> (
+          {MAKE_SHORT[bike.make]}). Stat deltas compare each upgrade directly
+          against what&apos;s currently bolted onto your bike.
+        </p>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-2 border-zinc-800 bg-zinc-950 p-3">
+      {/* Category & Compatibility Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-cream/15 bg-[#141210] p-3">
         <div
           role="group"
           aria-label="Parts category filter"
@@ -209,10 +195,10 @@ export function PartsCounter() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setCategory(tab.id)}
-                className={`border-2 px-3 py-1.5 text-xs font-black uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700] ${
+                className={`rounded-[2px] border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
                   active
-                    ? "border-[#FFD700] bg-[#FFD700] text-black shadow-[3px_3px_0px_0px_#FFF]"
-                    : "border-zinc-700 bg-black text-zinc-300 hover:border-[#FFD700] hover:text-[#FFD700]"
+                    ? "border-amber bg-amber text-[#0D0C0A]"
+                    : "border-cream/15 bg-[#0A0908] text-cream/80 hover:border-amber/60 hover:text-amber"
                 }`}
               >
                 {tab.label}
@@ -222,30 +208,37 @@ export function PartsCounter() {
         </div>
 
         {showParts && (
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold uppercase tracking-wide text-zinc-300">
-            <input
-              type="checkbox"
-              checked={compatibleOnly}
-              onChange={(e) => setCompatibleOnly(e.target.checked)}
-              className="h-4 w-4 accent-[#FFD700]"
+          <button
+            type="button"
+            role="switch"
+            aria-checked={compatibleOnly}
+            onClick={() => setCompatibleOnly((v) => !v)}
+            className={`inline-flex items-center gap-2 rounded-[2px] border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
+              compatibleOnly
+                ? "border-emerald-500/70 bg-emerald-950/50 text-emerald-300"
+                : "border-cream/15 bg-[#0A0908] text-ink-muted-dark hover:border-cream/30 hover:text-cream"
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                compatibleOnly ? "bg-emerald-400" : "bg-cream/25"
+              }`}
             />
-            Fits {MAKE_SHORT[bike.make]} only
-          </label>
+            Fits {MAKE_SHORT[bike.make]} Only
+          </button>
         )}
       </div>
 
       {/* Instruments & Tools Section */}
       {showInstruments && (
-        <section aria-label="Instruments and diagnostic tools" className="space-y-3">
-          <h3
-            className="text-lg font-bold uppercase tracking-wider text-[#FFD700]"
-            style={{
-              fontFamily: "var(--font-russo-one), 'Russo One', sans-serif",
-            }}
-          >
+        <section
+          aria-label="Instruments and diagnostic tools"
+          className="space-y-3"
+        >
+          <h3 className="font-mono text-xs font-bold uppercase tracking-[0.16em] text-amber">
             Instruments &amp; Garage Tools
           </h3>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
             {INSTRUMENT_UPGRADES.map((spec: InstrumentSpec) => {
               const Icon = instrumentIcon(spec.id);
               const owned = save.upgrades.includes(spec.id);
@@ -255,20 +248,20 @@ export function PartsCounter() {
               return (
                 <article
                   key={spec.id}
-                  className={`flex flex-col justify-between border-4 bg-zinc-950 p-4 ${
+                  className={`flex flex-col justify-between rounded-[2px] border bg-[#141210] p-4 transition-colors ${
                     owned
-                      ? "border-emerald-500/80"
-                      : "border-zinc-700 hover:border-[#FFD700]"
+                      ? "border-emerald-500/50"
+                      : "border-cream/15 hover:border-amber/60"
                   }`}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 border-2 border-cyan-500/70 bg-cyan-950/50 px-2 py-0.5 text-[10px] font-black uppercase text-cyan-200">
-                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                        Permanent Upgrade
+                      <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-cyan-500/50 bg-cyan-950/40 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-cyan-200">
+                        <Icon className="h-3 w-3" aria-hidden="true" />
+                        Permanent
                       </span>
                       <span
-                        className="text-lg font-bold text-[#FFD700] tabular-nums"
+                        className="text-base font-bold tabular-nums text-amber"
                         style={{
                           fontFamily:
                             "var(--font-orbitron), Orbitron, monospace",
@@ -278,22 +271,22 @@ export function PartsCounter() {
                       </span>
                     </div>
 
-                    <h4 className="mt-2.5 text-base font-black uppercase text-white">
+                    <h4 className="mt-2.5 font-display text-xl font-bold uppercase tracking-wide text-cream">
                       {spec.name}
                     </h4>
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+                    <p className="mt-1 text-xs leading-relaxed text-ink-muted-dark">
                       {spec.description}
                     </p>
                   </div>
 
-                  <div className="mt-4 border-t border-zinc-800 pt-3">
+                  <div className="mt-4 border-t border-cream/10 pt-3">
                     {owned ? (
-                      <div className="flex items-center justify-center gap-1.5 border-2 border-emerald-500 bg-emerald-950/60 py-2 text-xs font-black uppercase text-emerald-200">
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      <div className="flex items-center justify-center gap-1.5 rounded-[2px] border border-emerald-500/50 bg-emerald-950/40 py-2 font-mono text-[11px] font-bold uppercase text-emerald-300">
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Owned &amp; Active
                       </div>
                     ) : repLocked ? (
-                      <div className="flex items-center justify-center gap-1.5 border-2 border-zinc-700 bg-zinc-900 py-2 text-xs font-black uppercase text-zinc-400">
+                      <div className="flex items-center justify-center gap-1.5 rounded-[2px] border border-cream/10 bg-[#0A0908] py-2 font-mono text-[11px] font-bold uppercase text-ink-muted-dark">
                         <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                         Requires {spec.repRequired} Rep
                       </div>
@@ -302,7 +295,7 @@ export function PartsCounter() {
                         type="button"
                         disabled={!canAfford}
                         onClick={() => buyUpgrade(spec.id)}
-                        className="w-full border-2 border-[#FFD700] bg-[#FFD700] py-2 text-xs font-black uppercase tracking-wider text-black transition-colors hover:bg-yellow-300 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
+                        className="w-full rounded-[2px] border border-amber bg-amber py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#0D0C0A] transition-colors hover:bg-amber-bright disabled:cursor-not-allowed disabled:border-cream/10 disabled:bg-[#0A0908] disabled:text-ink-muted-dark/50"
                       >
                         {canAfford
                           ? `Buy Instrument ($${spec.price})`
@@ -317,21 +310,14 @@ export function PartsCounter() {
         </section>
       )}
 
-      {/* Hardware Parts Grid */}
+      {/* Hardware Parts Shelf */}
       {showParts && (
         <section aria-label="Moped parts catalog" className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3
-              className="text-lg font-bold uppercase tracking-wider text-[#FFD700]"
-              style={{
-                fontFamily: "var(--font-russo-one), 'Russo One', sans-serif",
-              }}
-            >
-              Parts Shelf ({filteredParts.length})
-            </h3>
-          </div>
+          <h3 className="font-mono text-xs font-bold uppercase tracking-[0.16em] text-amber">
+            Parts Shelf ({filteredParts.length})
+          </h3>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
             {filteredParts.map((part) => {
               const isInstalled = bike.parts[part.slot] === part.id;
               const ownedInInventory = save.inventory.filter(
@@ -347,33 +333,49 @@ export function PartsCounter() {
               const canAfford = save.cash >= part.price;
               const statChips = getPartStatChips(part);
 
+              // Live stat delta preview vs currently installed part in this slot
+              const delta =
+                !isInstalled && isCompatible && part.slot !== "main-jet"
+                  ? computePartDelta(bike, part)
+                  : null;
+              const deltaEntries = delta
+                ? (
+                    [
+                      { label: "SPD", val: delta.speed },
+                      { label: "TRQ", val: delta.torque },
+                      { label: "COOL", val: delta.cooling },
+                      { label: "REL", val: delta.reliability },
+                    ] as const
+                  ).filter((d) => d.val !== 0)
+                : [];
+
               return (
                 <article
                   key={part.id}
-                  className={`flex flex-col justify-between border-4 bg-zinc-950 p-4 transition-colors ${
+                  className={`flex flex-col justify-between rounded-[2px] border bg-[#141210] p-4 transition-colors ${
                     isInstalled
-                      ? "border-emerald-500/80"
+                      ? "border-emerald-500/50"
                       : isOwned
-                        ? "border-cyan-500/70"
-                        : "border-zinc-800 hover:border-[#FFD700]"
+                        ? "border-cyan-500/45"
+                        : "border-cream/15 hover:border-amber/60"
                   }`}
                 >
                   <div>
                     {/* Top badges */}
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap gap-1.5">
-                        <span className="border border-zinc-700 bg-black px-2 py-0.5 text-[10px] font-black uppercase text-zinc-300">
+                      <div className="flex flex-wrap gap-1">
+                        <span className="rounded-[2px] border border-cream/10 bg-[#0A0908] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-ink-muted-dark">
                           {VENDOR_LABELS[part.vendor]}
                         </span>
-                        <span className="border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-black uppercase text-[#FFD700]">
+                        <span className="rounded-[2px] border border-cream/15 bg-[#1B1916] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-amber">
                           {part.slot.replace("-", " ")}
                         </span>
                         {part.visualTag && part.visualTag !== "stock" && (
                           <span
-                            className={`px-2 py-0.5 text-[10px] font-black uppercase ${
+                            className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
                               part.visualTag === "race"
-                                ? "bg-[#FFD700] text-black"
-                                : "bg-cyan-400 text-black"
+                                ? "bg-amber text-[#0D0C0A]"
+                                : "bg-cyan-400 text-[#0D0C0A]"
                             }`}
                           >
                             {part.visualTag}
@@ -381,7 +383,7 @@ export function PartsCounter() {
                         )}
                       </div>
                       <span
-                        className="shrink-0 text-lg font-bold text-[#FFD700] tabular-nums"
+                        className="shrink-0 text-base font-bold tabular-nums text-amber"
                         style={{
                           fontFamily:
                             "var(--font-orbitron), Orbitron, monospace",
@@ -391,20 +393,41 @@ export function PartsCounter() {
                       </span>
                     </div>
 
-                    <h4 className="mt-2.5 text-base font-black text-white">
+                    <h4 className="mt-2 font-display text-xl font-bold uppercase leading-tight tracking-wide text-cream">
                       {part.name}
                     </h4>
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+                    <p className="mt-1 text-xs leading-relaxed text-ink-muted-dark">
                       {part.description}
                     </p>
 
-                    {/* Stat modifiers */}
+                    {/* Live Stat Delta Preview vs Installed Part */}
+                    {deltaEntries.length > 0 && (
+                      <div
+                        aria-label="Stat change if installed"
+                        className="mt-2.5 flex flex-wrap gap-1.5"
+                      >
+                        {deltaEntries.map((d) => (
+                          <span
+                            key={d.label}
+                            className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tabular-nums ${
+                              d.val > 0
+                                ? "border-emerald-500/50 bg-emerald-950/40 text-emerald-300"
+                                : "border-red-500/50 bg-red-950/40 text-red-300"
+                            }`}
+                          >
+                            {d.val > 0 ? `+${d.val}` : d.val} {d.label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Raw Part Spec Chips */}
                     {statChips.length > 0 && (
-                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      <div className="mt-2 flex flex-wrap gap-1">
                         {statChips.map((chip) => (
                           <span
                             key={chip}
-                            className="border border-zinc-700 bg-black px-2 py-0.5 text-[10px] font-bold uppercase text-cyan-300"
+                            className="rounded-[2px] border border-cream/10 bg-[#0A0908] px-1.5 py-0.5 font-mono text-[9px] uppercase text-cyan-300/90"
                           >
                             {chip}
                           </span>
@@ -413,14 +436,14 @@ export function PartsCounter() {
                     )}
 
                     {/* Compatibility + Rep */}
-                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 font-mono text-[10px]">
                       {isCompatible ? (
                         <span className="text-emerald-400">
-                          &bull; Fits {MAKE_SHORT[bike.make]}
+                          • Fits {MAKE_SHORT[bike.make]}
                         </span>
                       ) : (
                         <span className="text-orange-400">
-                          &bull; Fits{" "}
+                          • Fits{" "}
                           {part.compatibleMakes === "all"
                             ? "All"
                             : part.compatibleMakes
@@ -431,23 +454,26 @@ export function PartsCounter() {
                       {part.repRequired > 0 && (
                         <span
                           className={
-                            repLocked ? "text-red-400" : "text-zinc-400"
+                            repLocked ? "text-red-400" : "text-ink-muted-dark"
                           }
                         >
-                          &bull; Rep {part.repRequired}+
+                          • Rep {part.repRequired}+
                         </span>
                       )}
                     </div>
                   </div>
 
                   {/* Actions & Real Vendor Link */}
-                  <div className="mt-4 space-y-2 border-t border-zinc-800 pt-3">
+                  <div className="mt-4 space-y-2 border-t border-cream/10 pt-3">
                     {isInstalled ? (
                       <div className="space-y-2">
-                        <div className="flex items-center justify-center gap-1.5 border-2 border-emerald-500 bg-emerald-950/60 py-1.5 text-xs font-black uppercase text-emerald-200">
-                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                        <div className="flex items-center justify-center gap-1.5 rounded-[2px] border border-emerald-500/50 bg-emerald-950/40 py-1.5 font-mono text-[11px] font-bold uppercase text-emerald-300">
+                          <CheckCircle2
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
                           <span>
-                            Installed on Bike
+                            Installed
                             {ownedInInventory > 0
                               ? ` (${ownedInInventory} Spare${ownedInInventory === 1 ? "" : "s"})`
                               : ""}
@@ -460,23 +486,23 @@ export function PartsCounter() {
                               <button
                                 type="button"
                                 onClick={() => handleInstallPart(part.id)}
-                                className="w-full border-2 border-cyan-400 bg-cyan-950/60 py-2 text-xs font-black uppercase tracking-wider text-cyan-200 transition-colors hover:bg-cyan-400 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                                className="w-full rounded-[2px] border border-cyan-400/70 bg-cyan-950/40 py-1.5 font-mono text-[11px] font-bold uppercase text-cyan-200 transition-colors hover:bg-cyan-400 hover:text-[#0D0C0A]"
                               >
-                                Install Fresh (From Toolbox)
+                                Install Fresh (Toolbox)
                               </button>
                             )}
                             {repLocked ? (
-                              <div className="flex items-center justify-center gap-1.5 border-2 border-zinc-700 bg-zinc-900 py-1.5 text-[11px] font-black uppercase text-zinc-400">
-                                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                                Requires {part.repRequired} Rep to Buy More
+                              <div className="flex items-center justify-center gap-1.5 rounded-[2px] border border-cream/10 bg-[#0A0908] py-1.5 font-mono text-[10px] font-bold uppercase text-ink-muted-dark">
+                                <Lock className="h-3 w-3" aria-hidden="true" />
+                                Requires {part.repRequired} Rep
                               </div>
                             ) : (
-                              <div className="flex gap-2">
+                              <div className="flex gap-1.5">
                                 <button
                                   type="button"
                                   disabled={!canAfford}
                                   onClick={() => buyPart(part.id)}
-                                  className="flex-1 border-2 border-[#FFD700] bg-[#FFD700] py-2 text-xs font-black uppercase tracking-wider text-black transition-colors hover:bg-yellow-300 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
+                                  className="flex-1 rounded-[2px] border border-amber bg-amber py-1.5 font-mono text-[11px] font-bold uppercase text-[#0D0C0A] transition-colors hover:bg-amber-bright disabled:cursor-not-allowed disabled:border-cream/10 disabled:bg-[#0A0908] disabled:text-ink-muted-dark/50"
                                 >
                                   {canAfford
                                     ? `Buy Fresh ($${part.price})`
@@ -490,9 +516,9 @@ export function PartsCounter() {
                                         handleInstallPart(part.id);
                                       }
                                     }}
-                                    className="border-2 border-white bg-black px-3 py-2 text-xs font-black uppercase tracking-wider text-white transition-colors hover:border-[#FFD700] hover:text-[#FFD700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
+                                    className="rounded-[2px] border border-cream/25 bg-[#0A0908] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-cream hover:border-amber hover:text-amber"
                                   >
-                                    Buy &amp; Install
+                                    Buy &amp; Fit
                                   </button>
                                 )}
                               </div>
@@ -505,10 +531,10 @@ export function PartsCounter() {
                               type="button"
                               disabled={!canAfford}
                               onClick={() => buyPart(part.id)}
-                              className="w-full border-2 border-zinc-600 bg-black py-1.5 text-xs font-black uppercase tracking-wider text-zinc-100 transition-colors hover:border-[#FFD700] hover:text-[#FFD700] disabled:cursor-not-allowed disabled:border-zinc-800 disabled:bg-zinc-900 disabled:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
+                              className="w-full rounded-[2px] border border-cream/20 bg-[#0A0908] py-1.5 font-mono text-[11px] font-bold uppercase text-cream/90 hover:border-amber hover:text-amber disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               {canAfford
-                                ? `Buy Extra for Garage ($${part.price})`
+                                ? `Buy Extra ($${part.price})`
                                 : `Need $${part.price - save.cash}`}
                             </button>
                           )
@@ -516,15 +542,15 @@ export function PartsCounter() {
                       </div>
                     ) : ownedInInventory > 0 ? (
                       <div className="space-y-1.5">
-                        <div className="flex items-center gap-2">
-                          <span className="border-2 border-cyan-500/60 bg-cyan-950/40 px-2.5 py-2 text-[11px] font-black uppercase text-cyan-200">
+                        <div className="flex items-center gap-1.5">
+                          <span className="rounded-[2px] border border-cyan-500/50 bg-cyan-950/40 px-2 py-1.5 font-mono text-[10px] font-bold uppercase text-cyan-200">
                             Owned ({ownedInInventory})
                           </span>
                           <button
                             type="button"
                             disabled={!isCompatible}
                             onClick={() => handleInstallPart(part.id)}
-                            className="flex-1 border-2 border-[#FFD700] bg-[#FFD700] py-2 text-xs font-black uppercase tracking-wider text-black transition-colors hover:bg-yellow-300 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
+                            className="flex-1 rounded-[2px] border border-amber bg-amber py-1.5 font-mono text-[11px] font-bold uppercase text-[#0D0C0A] transition-colors hover:bg-amber-bright disabled:cursor-not-allowed disabled:border-cream/10 disabled:bg-[#0A0908] disabled:text-ink-muted-dark/50"
                           >
                             {isCompatible
                               ? isServiceable
@@ -538,28 +564,28 @@ export function PartsCounter() {
                             type="button"
                             disabled={!canAfford}
                             onClick={() => buyPart(part.id)}
-                            className="w-full border-2 border-zinc-600 bg-black py-1.5 text-xs font-black uppercase tracking-wider text-zinc-100 transition-colors hover:border-[#FFD700] hover:text-[#FFD700] disabled:cursor-not-allowed disabled:border-zinc-800 disabled:bg-zinc-900 disabled:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
+                            className="w-full rounded-[2px] border border-cream/20 bg-[#0A0908] py-1.5 font-mono text-[11px] font-bold uppercase text-cream/90 hover:border-amber hover:text-amber disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             {canAfford
                               ? isServiceable
-                                ? `Buy Fresh Spare ($${part.price})`
-                                : `Buy Extra for Garage ($${part.price})`
+                                ? `Buy Spare ($${part.price})`
+                                : `Buy Extra ($${part.price})`
                               : `Need $${part.price - save.cash}`}
                           </button>
                         )}
                       </div>
                     ) : repLocked ? (
-                      <div className="flex items-center justify-center gap-1.5 border-2 border-zinc-700 bg-zinc-900 py-2 text-xs font-black uppercase text-zinc-400">
+                      <div className="flex items-center justify-center gap-1.5 rounded-[2px] border border-cream/10 bg-[#0A0908] py-2 font-mono text-[11px] font-bold uppercase text-ink-muted-dark">
                         <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                         Requires {part.repRequired} Rep
                       </div>
                     ) : (
-                      <div className="flex gap-2">
+                      <div className="flex gap-1.5">
                         <button
                           type="button"
                           disabled={!canAfford}
                           onClick={() => buyPart(part.id)}
-                          className="flex-1 border-2 border-[#FFD700] bg-[#FFD700] py-2 text-xs font-black uppercase tracking-wider text-black transition-colors hover:bg-yellow-300 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
+                          className="flex-1 rounded-[2px] border border-amber bg-amber py-2 font-mono text-xs font-bold uppercase text-[#0D0C0A] transition-colors hover:bg-amber-bright disabled:cursor-not-allowed disabled:border-cream/10 disabled:bg-[#0A0908] disabled:text-ink-muted-dark/50"
                         >
                           {canAfford
                             ? `Buy ($${part.price})`
@@ -573,9 +599,9 @@ export function PartsCounter() {
                                 handleInstallPart(part.id);
                               }
                             }}
-                            className="border-2 border-white bg-black px-3 py-2 text-xs font-black uppercase tracking-wider text-white transition-colors hover:border-[#FFD700] hover:text-[#FFD700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
+                            className="rounded-[2px] border border-cream/25 bg-[#0A0908] px-3 py-2 font-mono text-[11px] font-bold uppercase text-cream hover:border-amber hover:text-amber"
                           >
-                            Buy &amp; Install
+                            Buy &amp; Fit
                           </button>
                         )}
                       </div>
@@ -586,12 +612,15 @@ export function PartsCounter() {
                         href={part.realVendorUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-between border border-zinc-800 bg-black px-2.5 py-1.5 text-[11px] font-bold text-zinc-300 transition-colors hover:border-[#FFD700] hover:text-[#FFD700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
+                        className="flex items-center justify-between rounded-[2px] border border-cream/10 bg-[#0A0908] px-2.5 py-1.5 font-mono text-[10px] text-ink-muted-dark transition-colors hover:border-amber/60 hover:text-amber"
                       >
                         <span>
                           {part.realVendorLabel ?? "Buy the real one →"}
                         </span>
-                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <ExternalLink
+                          className="h-3 w-3 shrink-0"
+                          aria-hidden="true"
+                        />
                       </a>
                     )}
                   </div>
