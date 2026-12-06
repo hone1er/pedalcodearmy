@@ -6,6 +6,7 @@ import { MopedSelect } from "./moped-select";
 import { RaceCanvas } from "./race-canvas";
 import { ResultsScreen } from "./results-screen";
 import { Leaderboard } from "./leaderboard";
+import { ArrowLeft, Trophy, Play } from "lucide-react";
 
 export function GameContainer() {
   const [phase, setPhase] = useState<GamePhase>("MENU");
@@ -25,70 +26,75 @@ export function GameContainer() {
   }, []);
 
   return (
-    <div className="flex min-h-[calc(100vh-80px)] flex-col items-center justify-center bg-black py-8">
+    <div className="flex min-h-[calc(100vh-66px)] flex-col items-center justify-center bg-ink py-10 text-cream">
       {/* MENU */}
       {phase === "MENU" && (
-        <div className="flex flex-col items-center gap-8 px-4 text-center">
+        <div className="mx-auto flex w-full max-w-md flex-col items-center gap-8 px-4 text-center">
           <div>
-            <h1
-              className="text-4xl text-[#FFD700] md:text-6xl"
-              style={{ fontFamily: "Bangers, cursive" }}
-            >
-              EAST BAY RUNNER
+            <p className="spec-label mb-2 text-amber">
+              Pedal Code Arcade · East Bay
+            </p>
+            <h1 className="font-display text-6xl font-extrabold uppercase leading-none tracking-tight text-cream sm:text-7xl">
+              East Bay Runner
             </h1>
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-3 text-sm text-ink-muted-dark">
               Dodge traffic. Collect parts. Hit the shops.
             </p>
           </div>
 
           {/* How to play */}
-          <div className="w-full max-w-sm rounded-lg border-2 border-gray-700 bg-gray-900/80 px-5 py-4">
-            <h3 className="mb-3 text-center text-sm uppercase tracking-widest text-gray-400">
-              How to Play
-            </h3>
-            <div className="space-y-2 text-sm">
-              <div className="flex items-center gap-3">
-                <kbd className="inline-flex min-w-[4.5rem] items-center justify-center rounded border border-gray-600 bg-gray-800 px-2 py-1 font-mono text-xs text-white">
+          <div className="w-full rounded-[3px] border border-cream/20 bg-graphite p-5 text-left">
+            <h2 className="spec-label mb-4 text-center text-amber">
+              Controls &amp; Rules
+            </h2>
+            <div className="space-y-2.5 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <kbd className="inline-flex min-w-[5.5rem] items-center justify-center rounded-[2px] border border-cream/25 bg-ink px-2.5 py-1 font-mono text-xs text-cream">
                   UP / DOWN
                 </kbd>
-                <span className="text-gray-300">Change lanes</span>
+                <span className="flex-1 text-cream/85">Change lanes</span>
               </div>
-              <div className="flex items-center gap-3">
-                <kbd className="inline-flex min-w-[4.5rem] items-center justify-center rounded border border-gray-600 bg-gray-800 px-2 py-1 font-mono text-xs text-white">
+              <div className="flex items-center justify-between gap-3">
+                <kbd className="inline-flex min-w-[5.5rem] items-center justify-center rounded-[2px] border border-cream/25 bg-ink px-2.5 py-1 font-mono text-xs text-cream">
                   SPACE
                 </kbd>
-                <span className="text-gray-300">Wheelie over obstacles</span>
+                <span className="flex-1 text-cream/85">
+                  Wheelie over obstacles
+                </span>
               </div>
-              <div className="flex items-center gap-3">
-                <kbd className="inline-flex min-w-[4.5rem] items-center justify-center rounded border border-gray-600 bg-gray-800 px-2 py-1 font-mono text-xs text-white">
+              <div className="flex items-center justify-between gap-3">
+                <kbd className="inline-flex min-w-[5.5rem] items-center justify-center rounded-[2px] border border-cream/25 bg-ink px-2.5 py-1 font-mono text-xs text-cream">
                   SWIPE / TAP
                 </kbd>
-                <span className="text-gray-300">Mobile controls</span>
-              </div>
-              <div className="mt-3 border-t border-gray-700 pt-3 text-xs text-gray-500">
-                Dodge <span className="text-red-400">cars</span> and obstacles.
-                Wheelie over <span className="text-yellow-400">potholes</span> and{" "}
-                <span className="text-orange-400">cones</span>. Collect{" "}
-                <span className="text-[#FFD700]">parts</span> and hit the{" "}
-                <span className="text-green-400">shops</span> for bonuses!
+                <span className="flex-1 text-cream/85">Mobile controls</span>
               </div>
             </div>
+            <div className="spec-rule-dark my-4" aria-hidden="true" />
+            <p className="text-xs leading-relaxed text-ink-muted-dark">
+              Dodge <span className="text-cream">cars</span> and obstacles.
+              Wheelie over <span className="text-amber">potholes</span> and{" "}
+              <span className="text-amber">cones</span>. Collect{" "}
+              <span className="text-amber">parts</span> and hit the{" "}
+              <span className="text-cream">shops</span> for bonuses.
+            </p>
           </div>
 
-          <div className="flex flex-col gap-4">
+          <div className="flex w-full flex-col gap-3">
             <button
+              type="button"
               onClick={() => setPhase("MOPED_SELECT")}
-              className="rounded-lg border-4 border-[#FFD700] bg-[#FFD700] px-10 py-4 text-2xl font-bold text-black transition-all hover:scale-105 hover:bg-yellow-400"
-              style={{ fontFamily: "Bangers, cursive" }}
+              className="btn-amber w-full py-3.5 text-sm"
             >
-              START
+              <Play className="h-4 w-4" />
+              Start Run
             </button>
             <button
+              type="button"
               onClick={() => setPhase("LEADERBOARD")}
-              className="rounded-lg border-4 border-gray-600 bg-black px-10 py-3 text-lg font-bold text-white transition-all hover:border-[#FFD700] hover:text-[#FFD700]"
-              style={{ fontFamily: "Russo One, sans-serif" }}
+              className="btn-outline-dark w-full py-3"
             >
-              LEADERBOARD
+              <Trophy className="h-4 w-4" />
+              Leaderboard
             </button>
           </div>
         </div>
@@ -96,12 +102,14 @@ export function GameContainer() {
 
       {/* MOPED SELECT */}
       {phase === "MOPED_SELECT" && (
-        <div className="w-full">
+        <div className="w-full max-w-5xl px-4">
           <button
+            type="button"
             onClick={() => setPhase("MENU")}
-            className="mb-4 ml-4 text-sm text-gray-400 hover:text-[#FFD700]"
+            className="mb-4 inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-ink-muted-dark transition-colors hover:text-amber"
           >
-            &larr; Main Menu
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Main Menu
           </button>
           <MopedSelect onSelect={handleMopedSelect} />
         </div>
@@ -109,7 +117,7 @@ export function GameContainer() {
 
       {/* PLAYING */}
       {phase === "PLAYING" && (
-        <div className="h-[60vh] w-full max-w-4xl md:h-[70vh]">
+        <div className="h-[60vh] w-full max-w-4xl px-4 md:h-[70vh]">
           <RaceCanvas
             key={gameKey}
             mopedMake={selectedMoped}

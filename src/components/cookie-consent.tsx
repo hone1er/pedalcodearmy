@@ -10,10 +10,8 @@ export function CookieConsent() {
   const [showBanner, setShowBanner] = useState(false);
 
   useEffect(() => {
-    // Check if user has already consented
     const consent = localStorage.getItem(COOKIE_CONSENT_KEY);
     if (!consent) {
-      // Small delay to prevent flash on page load
       const timer = setTimeout(() => setShowBanner(true), 1000);
       return () => clearTimeout(timer);
     }
@@ -34,47 +32,52 @@ export function CookieConsent() {
   if (!showBanner) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 p-4">
-      <div className="mx-auto max-w-4xl rounded-none border-4 border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
-        <div className="flex items-start gap-4 p-4 md:p-6">
-          <Cookie className="hidden h-8 w-8 flex-shrink-0 text-[#FFD700] md:block" />
+    <div className="fixed bottom-4 left-4 right-4 z-50">
+      <div className="mx-auto max-w-3xl rounded-[3px] border-2 border-ink bg-cream text-ink">
+        <div className="flex items-start gap-4 p-4 sm:p-5">
+          <div className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-[2px] border border-ink/20 bg-putty text-ink sm:flex">
+            <Cookie className="h-4 w-4" />
+          </div>
           <div className="flex-1">
-            <h3 className="mb-2 font-black uppercase tracking-tight">
+            <h3 className="font-display text-lg font-bold uppercase tracking-wide text-ink">
               Cookie Notice
             </h3>
-            <p className="mb-4 text-sm text-gray-600">
+            <p className="mt-1 text-sm leading-relaxed text-ink-muted">
               We use cookies to remember your shopping cart and improve your
               experience. We don&apos;t sell your data or use tracking cookies
-              for advertising. By clicking &quot;Accept&quot;, you consent to our use of
-              cookies.{" "}
+              for advertising. By clicking &quot;Accept&quot;, you consent to
+              our use of cookies.{" "}
               <Link
                 href="/privacy"
-                className="font-bold text-[#FFD700] underline hover:text-yellow-600"
+                className="font-medium text-rust underline underline-offset-4 hover:text-rust-dark"
               >
                 Learn more
               </Link>
             </p>
-            <div className="flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-2.5">
               <button
+                type="button"
                 onClick={handleAccept}
-                className="rounded-none border-2 border-black bg-[#FFD700] px-6 py-2 font-bold uppercase text-black transition-all hover:bg-yellow-400 hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+                className="btn-amber px-4 py-2"
               >
                 Accept
               </button>
               <button
+                type="button"
                 onClick={handleDecline}
-                className="rounded-none border-2 border-black bg-white px-6 py-2 font-bold uppercase text-black transition-all hover:bg-gray-100"
+                className="btn-outline px-4 py-2"
               >
                 Decline
               </button>
             </div>
           </div>
           <button
+            type="button"
             onClick={handleDecline}
-            className="flex-shrink-0 p-1 text-gray-400 hover:text-gray-600"
+            className="flex-shrink-0 rounded-[2px] p-1 text-ink-muted transition-colors hover:bg-putty hover:text-ink"
             aria-label="Close"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       </div>
@@ -82,7 +85,6 @@ export function CookieConsent() {
   );
 }
 
-// Utility function to check if cookies are consented
 export function hasCookieConsent(): boolean {
   if (typeof window === "undefined") return false;
   const consent = localStorage.getItem(COOKIE_CONSENT_KEY);

@@ -14,7 +14,10 @@ interface ProductImageCarouselProps {
   alt: string;
 }
 
-export function ProductImageCarousel({ media, alt }: ProductImageCarouselProps) {
+export function ProductImageCarousel({
+  media,
+  alt,
+}: ProductImageCarouselProps) {
   const [index, setIndex] = useState(0);
   const videoRefs = useRef<Array<HTMLVideoElement | null>>([]);
   const count = media.length;
@@ -39,10 +42,10 @@ export function ProductImageCarousel({ media, alt }: ProductImageCarouselProps) 
   const goNext = () => setIndex((i) => (i + 1) % count);
 
   return (
-    <div className="relative aspect-square w-full overflow-hidden bg-black">
+    <div className="relative aspect-square w-full overflow-hidden bg-ink">
       {media.map((item, i) => {
         const isActive = i === index;
-        const baseClass = `absolute inset-0 transition-opacity duration-300 ${
+        const baseClass = `absolute inset-0 transition-opacity duration-200 ${
           isActive ? "opacity-100" : "pointer-events-none opacity-0"
         }`;
 
@@ -82,11 +85,10 @@ export function ProductImageCarousel({ media, alt }: ProductImageCarouselProps) 
           );
         }
 
-        // embed
         return (
           <div
             key={`${item.src}-${i}`}
-            className={`${baseClass} flex items-center justify-center bg-black`}
+            className={`${baseClass} flex items-center justify-center bg-ink`}
           >
             {isActive && (
               <iframe
@@ -109,28 +111,28 @@ export function ProductImageCarousel({ media, alt }: ProductImageCarouselProps) 
             type="button"
             onClick={goPrev}
             aria-label="Previous photo"
-            className="absolute left-2 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-none border-2 border-black bg-white/90 text-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all hover:bg-[#FFD700]"
+            className="absolute left-2.5 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[2px] border border-ink bg-cream/95 text-ink transition-colors hover:bg-amber"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={goNext}
             aria-label="Next photo"
-            className="absolute right-2 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-none border-2 border-black bg-white/90 text-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all hover:bg-[#FFD700]"
+            className="absolute right-2.5 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[2px] border border-ink bg-cream/95 text-ink transition-colors hover:bg-amber"
           >
-            <ChevronRight className="h-5 w-5" />
+            <ChevronRight className="h-4 w-4" />
           </button>
 
-          <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1.5 rounded-none border-2 border-black bg-white/90 px-2 py-1">
+          <div className="absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 gap-1.5 rounded-[2px] border border-ink bg-cream/95 px-2 py-1">
             {media.map((item, i) => (
               <button
                 key={`${item.src}-${i}`}
                 type="button"
                 onClick={() => setIndex(i)}
                 aria-label={`Show item ${i + 1}`}
-                className={`h-2 w-2 border border-black transition-colors ${
-                  i === index ? "bg-orange-500" : "bg-white"
+                className={`h-2 w-2 rounded-[1px] border border-ink transition-colors ${
+                  i === index ? "bg-rust" : "bg-cream"
                 }`}
               />
             ))}

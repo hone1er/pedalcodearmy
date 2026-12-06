@@ -12,7 +12,12 @@ interface ShopifyBuyButtonProps {
   image?: string;
 }
 
-export function ShopifyBuyButton({ productId, productName, price, image }: ShopifyBuyButtonProps) {
+export function ShopifyBuyButton({
+  productId,
+  productName,
+  price,
+  image,
+}: ShopifyBuyButtonProps) {
   const [justAdded, setJustAdded] = useState(false);
   const { addItem } = useCart();
   const variantId = getShopifyVariantId(productId);
@@ -20,8 +25,9 @@ export function ShopifyBuyButton({ productId, productName, price, image }: Shopi
   if (!variantId) {
     return (
       <button
+        type="button"
         disabled
-        className="flex w-full items-center justify-center gap-2 rounded-none border-2 border-black bg-gray-300 py-3 text-sm font-black uppercase text-gray-600 cursor-not-allowed"
+        className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-[2px] border border-ink/25 bg-putty py-3 font-mono text-xs font-bold uppercase tracking-[0.1em] text-ink-muted"
       >
         Coming Soon
       </button>
@@ -42,18 +48,19 @@ export function ShopifyBuyButton({ productId, productName, price, image }: Shopi
 
   return (
     <button
+      type="button"
       onClick={handleAddToCart}
       disabled={justAdded}
-      className={`flex w-full items-center justify-center gap-2 rounded-none border-2 border-black py-3 text-sm font-black uppercase transition-all ${
+      className={`flex w-full items-center justify-center gap-2 rounded-[2px] border-2 border-ink py-3 font-mono text-xs font-bold uppercase tracking-[0.1em] transition-colors duration-150 ${
         justAdded
-          ? "bg-green-500 text-white"
-          : "bg-[#FFD700] text-black hover:bg-yellow-400 hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
+          ? "bg-ink text-amber"
+          : "bg-amber text-ink hover:bg-amber-bright active:translate-y-px"
       }`}
     >
       {justAdded ? (
         <>
           <Check className="h-4 w-4" />
-          Added!
+          Added to Cart
         </>
       ) : (
         <>

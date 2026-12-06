@@ -96,7 +96,7 @@ export default function SideCoversPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <main className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-[#FFD700] to-[#15162c] text-white">
+      <main className="min-h-screen bg-paper text-ink">
         <SideCoverCustomizer />
       </main>
     </>

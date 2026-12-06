@@ -1,9 +1,22 @@
 "use client";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+
+import React, { useState } from "react";
 import { Instagram, Youtube, ArrowLeft, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "./ui/dialog";
+
+type MemberMoped = {
+  name: string;
+  image: string;
+  setup?: Record<string, string | undefined>;
+};
 
 const EUROPEAN_MEMBERS = [
   {
@@ -41,7 +54,6 @@ const EUROPEAN_MEMBERS = [
   },
 ];
 
-// This would typically come from a database or API
 const members = [
   {
     name: "Joe Villavicencio",
@@ -179,7 +191,6 @@ const members = [
     youtube: "https://www.youtube.com/@benalbuckets",
     img: "izzy.jpeg",
   },
-
   {
     name: "Alex Baranda",
     bio: "Early member, another skater, and the researcher of moped mods",
@@ -209,272 +220,318 @@ const members = [
 ];
 
 export default function MemberShowcase() {
-  const [selectedMoped, setSelectedMoped] = useState<{
-    name: string;
-    image: string;
-    setup?: Record<string, string | undefined>;
-  } | null>(null);
+  const [activeCollection, setActiveCollection] = useState<MemberMoped[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [showSetup, setShowSetup] = useState(false);
-  return (
-    <div className="container mx-auto px-4 py-12">
-      <h1 className="mb-12 text-center text-4xl font-bold md:text-5xl">
-        Meet the Pedal Code Army
-      </h1>
 
-      <div className="grid gap-12" id="members">
-        {members.map((member, index) => (
-          <Card key={index} className="bg-white shadow-xl">
-            <CardContent className="p-6">
-              <div className="flex flex-col gap-6 md:flex-row">
-                <div className="md:w-1/3">
-                  <div className="relative mb-4 w-full overflow-hidden rounded-full pb-[100%]">
+  const selectedMoped =
+    selectedIndex !== null ? (activeCollection[selectedIndex] ?? null) : null;
+
+  const openLightbox = (collection: MemberMoped[], idx: number) => {
+    setActiveCollection(collection);
+    setSelectedIndex(idx);
+    setShowSetup(false);
+  };
+
+  const closeLightbox = () => {
+    setSelectedIndex(null);
+    setShowSetup(false);
+  };
+
+  const stepMoped = (delta: number) => {
+    if (selectedIndex === null || activeCollection.length === 0) return;
+    setShowSetup(false);
+    setSelectedIndex(
+      (selectedIndex + delta + activeCollection.length) %
+        activeCollection.length,
+    );
+  };
+
+  return (
+    <div>
+      {/* Header Band */}
+      <section className="border-b-2 border-ink bg-ink py-14 text-cream sm:py-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <p className="spec-label mb-2 text-amber">The Roster · East Bay</p>
+          <h1 className="font-display text-5xl font-extrabold uppercase tracking-tight text-cream sm:text-6xl">
+            Meet the Pedal Code Army
+          </h1>
+          <p className="mt-3 max-w-2xl text-base text-ink-muted-dark sm:text-lg">
+            The riders, mechanics, and vintage two-stroke collections keeping
+            the crew moving.
+          </p>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        {/* Core Crew */}
+        <div className="space-y-8" id="members">
+          {members.map((member) => (
+            <article
+              key={member.name}
+              className="rounded-[3px] border-2 border-ink bg-cream p-6"
+            >
+              <div className="grid gap-8 md:grid-cols-12">
+                {/* Member Profile */}
+                <div className="flex flex-col items-center text-center md:col-span-4 md:items-start md:border-r md:border-ink/15 md:pr-6 md:text-left">
+                  <div className="relative mb-4 aspect-square w-40 overflow-hidden rounded-[3px] border-2 border-ink bg-putty md:w-full md:max-w-[220px]">
                     <Image
                       src={`/images/${member.img}`}
                       alt={member.name}
-                      layout="fill"
-                      objectFit="cover"
-                      objectPosition="center"
+                      fill
+                      sizes="220px"
+                      className="object-cover"
                     />
                   </div>
-                  <h2 className="mb-2 text-center text-2xl font-bold">
+                  <h2 className="font-display text-3xl font-extrabold uppercase tracking-wide text-ink">
                     {member.name}
                   </h2>
-                  <p className="mb-4 text-center text-gray-600">{member.bio}</p>
-                  <div className="flex justify-center space-x-4">
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                    {member.bio}
+                  </p>
+                  <div className="mt-4 flex items-center gap-3">
                     <Link
                       href={`https://instagram.com/${member.instagram}`}
-                      className="text-pink-500 hover:text-pink-600"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${member.name} on Instagram`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-ink/25 bg-paper text-ink transition-colors hover:border-ink hover:bg-ink hover:text-amber"
                     >
-                      <Instagram size={24} />
+                      <Instagram size={16} />
                     </Link>
                     <Link
                       href={member.youtube}
-                      className="text-red-500 hover:text-red-600"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${member.name} on YouTube`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-ink/25 bg-paper text-ink transition-colors hover:border-ink hover:bg-ink hover:text-amber"
                     >
-                      <Youtube size={24} />
+                      <Youtube size={16} />
                     </Link>
                   </div>
                 </div>
-                <div className="md:w-2/3">
-                  <h3 className="mb-4 text-xl font-semibold">
-                    Moped Collection
-                  </h3>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2">
+
+                {/* Moped Collection */}
+                <div className="md:col-span-8">
+                  <div className="mb-4 flex items-center justify-between border-b border-ink/15 pb-2.5">
+                    <h3 className="font-display text-xl font-extrabold uppercase tracking-wide text-ink">
+                      Moped Collection
+                    </h3>
+                    <span className="font-mono text-xs text-ink-muted">
+                      {member.mopeds.length}{" "}
+                      {member.mopeds.length === 1 ? "bike" : "bikes"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {member.mopeds.map((moped, mopedIndex) => (
-                      <div
-                        key={mopedIndex}
-                        className="overflow-hidden rounded-lg bg-gray-100 p-2 shadow-md"
+                      <button
+                        key={`${member.name}-${moped.name}-${mopedIndex}`}
+                        type="button"
+                        onClick={() => openLightbox(member.mopeds, mopedIndex)}
+                        className="group overflow-hidden rounded-[3px] border border-ink/20 bg-paper text-left transition-colors duration-150 hover:border-ink"
                       >
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <div>
-                              <h2 className="mb-2 text-center text-xl font-semibold">
-                                {moped.name}
-                              </h2>
-                              <div
-                                className="relative cursor-pointer pb-[75%]"
-                                onClick={() => {
-                                  setShowSetup(false);
-                                  setSelectedMoped(moped);
-                                }}
-                              >
-                                <Image
-                                  src={moped.image}
-                                  alt={moped.name}
-                                  layout="fill"
-                                  objectFit="contain"
-                                  objectPosition="center"
-                                />
-                              </div>
-                            </div>
-                          </DialogTrigger>
-                          {selectedMoped && (
-                            <DialogContent className="px-2">
-                              {!showSetup ? (
-                                <DialogHeader>
-                                  <DialogTitle>
-                                    {selectedMoped.name}
-                                  </DialogTitle>
-                                  <div className="relative h-[75vh] w-full">
-                                    <Button
-                                      variant={"ghost"}
-                                      className="absolute left-2 top-[50%] z-10"
-                                      onClick={() => {
-                                        const currentIndex =
-                                          member.mopeds.findIndex(
-                                            (m) =>
-                                              m.name === selectedMoped.name,
-                                          );
-                                        const newIndex =
-                                          currentIndex === 0
-                                            ? member.mopeds.length - 1
-                                            : currentIndex - 1;
-                                        const newMoped =
-                                          member.mopeds[newIndex];
-                                        if (newMoped)
-                                          setSelectedMoped(newMoped);
-                                      }}
-                                    >
-                                      <ArrowLeft className="text-white" />
-                                    </Button>
-                                    <Image
-                                      src={selectedMoped.image}
-                                      alt={selectedMoped.name}
-                                      layout="fill"
-                                      objectFit="contain"
-                                      objectPosition="center"
-                                    />
-                                    <Button
-                                      variant={"ghost"}
-                                      className="absolute right-2 top-[50%] z-10"
-                                      onClick={() => {
-                                        const currentIndex =
-                                          member.mopeds.findIndex(
-                                            (m) =>
-                                              m.name === selectedMoped.name,
-                                          );
-                                        const newIndex =
-                                          currentIndex ===
-                                          member.mopeds.length - 1
-                                            ? 0
-                                            : currentIndex + 1;
-                                        const newMoped =
-                                          member.mopeds[newIndex];
-                                        if (newMoped)
-                                          setSelectedMoped(newMoped);
-                                      }}
-                                    >
-                                      <ArrowRight className="text-white" />
-                                    </Button>
-                                  </div>
-                                </DialogHeader>
-                              ) : (
-                                <DialogHeader>
-                                  <DialogTitle className="pb-4">
-                                    {selectedMoped.name}&apos;s setup
-                                  </DialogTitle>
-                                  <div>
-                                    {selectedMoped.setup && (
-                                      <div className="grid grid-cols-2 gap-4">
-                                        {Object.entries(
-                                          selectedMoped.setup,
-                                        ).map(([key, value]) => (
-                                          <div key={key}>
-                                            <h4 className="font-semibold">
-                                              {key}
-                                            </h4>
-                                            <p>{value}</p>
-                                          </div>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-                                </DialogHeader>
-                              )}
-                              <DialogFooter>
-                                {selectedMoped.setup && (
-                                  <Button
-                                    onClick={() => {
-                                      setShowSetup((prev) => !prev);
-                                    }}
-                                  >
-                                    {showSetup ? "Back" : "Show Setup"}
-                                  </Button>
-                                )}
-                              </DialogFooter>
-                            </DialogContent>
+                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-putty">
+                          <Image
+                            src={moped.image}
+                            alt={moped.name}
+                            fill
+                            sizes="(max-width: 640px) 100vw, 33vw"
+                            className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                          {"setup" in moped && moped.setup && (
+                            <span className="absolute right-2 top-2 rounded-[2px] border border-ink bg-amber px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-ink">
+                              Specs
+                            </span>
                           )}
-                        </Dialog>
-                      </div>
+                        </div>
+                        <div className="border-t border-ink/15 px-3 py-2.5">
+                          <p className="truncate font-display text-lg font-bold uppercase tracking-wide text-ink group-hover:text-rust">
+                            {moped.name}
+                          </p>
+                        </div>
+                      </button>
                     ))}
                   </div>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      {/* European Division member section */}
-      <div className="mt-16 text-center">
-        <h2 className="mb-4 text-3xl font-bold">European Division</h2>
-        <p className="mb-2 font-thin text-gray-400">
-          Shoutout to our European members/pledges,{" "}
-        </p>
-        <p className="mb-8 font-thin text-gray-400">
-          bringing the moped love across the pond!
-        </p>
-        <div className="grid gap-12" id="european-members">
-          {EUROPEAN_MEMBERS.map((member, index) => (
-            <Card key={index} className="bg-white shadow-xl">
-              <CardContent className="p-6">
-                <div className="flex flex-col gap-6 md:flex-row">
-                  <div className="md:w-1/3">
-                    <div className="relative mb-4 w-full overflow-hidden rounded-full pb-[100%]">
+            </article>
+          ))}
+        </div>
+
+        {/* European Division */}
+        <section className="mt-16" id="european-members">
+          <div className="mb-8 border-b border-ink/20 pb-4">
+            <p className="spec-label mb-1 text-rust">International Chapters</p>
+            <h2 className="font-display text-4xl font-extrabold uppercase tracking-tight text-ink">
+              European Division
+            </h2>
+            <p className="mt-1 text-sm text-ink-muted">
+              Shoutout to our European members/pledges, bringing the moped love
+              across the pond!
+            </p>
+          </div>
+
+          <div className="space-y-8">
+            {EUROPEAN_MEMBERS.map((member) => (
+              <article
+                key={member.name}
+                className="rounded-[3px] border-2 border-ink bg-cream p-6"
+              >
+                <div className="grid gap-8 md:grid-cols-12">
+                  <div className="flex flex-col items-center text-center md:col-span-4 md:items-start md:border-r md:border-ink/15 md:pr-6 md:text-left">
+                    <div className="relative mb-4 aspect-square w-40 overflow-hidden rounded-[3px] border-2 border-ink bg-putty md:w-full md:max-w-[220px]">
                       <Image
                         src={member.image}
                         alt={member.name}
-                        layout="fill"
-                        objectFit="cover"
-                        objectPosition="top"
+                        fill
+                        sizes="220px"
+                        className="object-cover object-top"
                       />
                     </div>
-                    <h2 className="mb-2 text-center text-2xl font-bold">
-                      {member.name} - {member.country}
-                    </h2>
-
-                    <p className="mb-4 text-center text-gray-600">
-                      {member.bio}
-                    </p>
-                    <div className="flex justify-center space-x-4">
+                    <span className="mb-1 inline-block rounded-[2px] border border-ink bg-ink px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber">
+                      {member.country}
+                    </span>
+                    <h3 className="font-display text-3xl font-extrabold uppercase tracking-wide text-ink">
+                      {member.name}
+                    </h3>
+                    <p className="mt-1 text-sm text-ink-muted">{member.bio}</p>
+                    <div className="mt-4">
                       <Link
                         href={`https://instagram.com/${member.instagram}`}
-                        className="text-pink-500 hover:text-pink-600"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${member.name} on Instagram`}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-ink/25 bg-paper text-ink transition-colors hover:border-ink hover:bg-ink hover:text-amber"
                       >
-                        <Instagram size={24} />
+                        <Instagram size={16} />
                       </Link>
                     </div>
                   </div>
-                  <div className="md:w-2/3">
-                    <h3 className="mb-4 text-xl font-semibold">
-                      Moped Collection
-                    </h3>
+
+                  <div className="md:col-span-8">
+                    <div className="mb-4 flex items-center justify-between border-b border-ink/15 pb-2.5">
+                      <h4 className="font-display text-xl font-extrabold uppercase tracking-wide text-ink">
+                        Moped Collection
+                      </h4>
+                      <span className="font-mono text-xs text-ink-muted">
+                        {member.mopeds.length}{" "}
+                        {member.mopeds.length === 1 ? "bike" : "bikes"}
+                      </span>
+                    </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {member.mopeds.map((moped, mopedIndex) => (
-                        <div
-                          key={mopedIndex}
-                          className="overflow-hidden rounded-lg bg-gray-100 p-2 shadow-md"
+                        <button
+                          key={`${member.name}-${moped.name}-${mopedIndex}`}
+                          type="button"
+                          onClick={() => openLightbox(member.mopeds, mopedIndex)}
+                          className="group overflow-hidden rounded-[3px] border border-ink/20 bg-paper text-left transition-colors duration-150 hover:border-ink"
                         >
-                          <h2 className="mb-2 text-center text-xl font-semibold">
-                            {moped.name}
-                          </h2>
-                          <div className="relative pb-[75%]">
+                          <div className="relative aspect-[4/3] w-full overflow-hidden bg-putty">
                             <Image
                               src={moped.image}
                               alt={moped.name}
-                              layout="fill"
-                              objectFit="contain"
-                              objectPosition="center"
+                              fill
+                              sizes="(max-width: 640px) 100vw, 25vw"
+                              className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                             />
                           </div>
-                        </div>
+                          <div className="border-t border-ink/15 px-3 py-2">
+                            <p className="truncate font-display text-base font-bold uppercase tracking-wide text-ink group-hover:text-rust">
+                              {moped.name}
+                            </p>
+                          </div>
+                        </button>
                       ))}
                     </div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        </section>
       </div>
+
+      {/* Shared Lightbox Dialog */}
+      <Dialog
+        open={selectedMoped !== null}
+        onOpenChange={(open) => !open && closeLightbox()}
+      >
+        {selectedMoped && (
+          <DialogContent className="max-w-3xl rounded-[3px] border-2 border-ink bg-cream p-5 text-ink">
+            {!showSetup ? (
+              <DialogHeader>
+                <DialogTitle className="font-display text-2xl font-extrabold uppercase tracking-wide text-ink">
+                  {selectedMoped.name}
+                </DialogTitle>
+                <div className="relative mt-3 h-[65vh] w-full overflow-hidden rounded-[2px] border border-ink/20 bg-ink">
+                  {activeCollection.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => stepMoped(-1)}
+                      aria-label="Previous moped"
+                      className="absolute left-3 top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-[2px] border border-cream/30 bg-ink/85 text-cream transition-colors hover:border-amber hover:text-amber"
+                    >
+                      <ArrowLeft className="h-5 w-5" />
+                    </button>
+                  )}
+                  <Image
+                    src={selectedMoped.image}
+                    alt={selectedMoped.name}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 768px"
+                    className="object-contain"
+                  />
+                  {activeCollection.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => stepMoped(1)}
+                      aria-label="Next moped"
+                      className="absolute right-3 top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-[2px] border border-cream/30 bg-ink/85 text-cream transition-colors hover:border-amber hover:text-amber"
+                    >
+                      <ArrowRight className="h-5 w-5" />
+                    </button>
+                  )}
+                </div>
+              </DialogHeader>
+            ) : (
+              <DialogHeader>
+                <DialogTitle className="font-display text-2xl font-extrabold uppercase tracking-wide text-ink">
+                  {selectedMoped.name} — Setup
+                </DialogTitle>
+                <div className="spec-rule my-3" aria-hidden="true" />
+                {selectedMoped.setup && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {Object.entries(selectedMoped.setup).map(([key, value]) => (
+                      <div
+                        key={key}
+                        className="rounded-[2px] border border-ink/15 bg-paper p-3"
+                      >
+                        <h4 className="font-mono text-[10px] font-bold uppercase tracking-wider text-rust">
+                          {key}
+                        </h4>
+                        <p className="mt-1 text-sm font-medium text-ink">
+                          {value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </DialogHeader>
+            )}
+            <DialogFooter className="mt-4">
+              {selectedMoped.setup && (
+                <button
+                  type="button"
+                  onClick={() => setShowSetup((prev) => !prev)}
+                  className="btn-amber"
+                >
+                  {showSetup ? "Back to Photo" : "View Build Setup"}
+                </button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }
-import React, { useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "./ui/dialog";

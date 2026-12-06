@@ -1,63 +1,97 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
-import { Printer, Star, ArrowLeft, Send, Type } from "lucide-react";
+import { Printer, ArrowLeft, Send, Type, Check } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import {
+  Alfa_Slab_One,
+  Anton,
+  Bangers,
+  Bebas_Neue,
+  Black_Ops_One,
+  Bungee,
+  Lobster,
+  Montserrat,
+  Orbitron,
+  Oswald,
+  Pacifico,
+  Permanent_Marker,
+  Racing_Sans_One,
+  Righteous,
+  Roboto_Condensed,
+  Russo_One,
+  Teko,
+} from "next/font/google";
+
+const alfaSlabOne = Alfa_Slab_One({ subsets: ["latin"], weight: "400" });
+const anton = Anton({ subsets: ["latin"], weight: "400" });
+const bangers = Bangers({ subsets: ["latin"], weight: "400" });
+const bebasNeue = Bebas_Neue({ subsets: ["latin"], weight: "400" });
+const blackOpsOne = Black_Ops_One({ subsets: ["latin"], weight: "400" });
+const bungee = Bungee({ subsets: ["latin"], weight: "400" });
+const lobster = Lobster({ subsets: ["latin"], weight: "400" });
+const montserrat = Montserrat({ subsets: ["latin"], weight: "700" });
+const orbitron = Orbitron({ subsets: ["latin"], weight: "700" });
+const oswald = Oswald({ subsets: ["latin"], weight: "700" });
+const pacifico = Pacifico({ subsets: ["latin"], weight: "400" });
+const permanentMarker = Permanent_Marker({ subsets: ["latin"], weight: "400" });
+const racingSansOne = Racing_Sans_One({ subsets: ["latin"], weight: "400" });
+const righteous = Righteous({ subsets: ["latin"], weight: "400" });
+const robotoCondensed = Roboto_Condensed({ subsets: ["latin"], weight: "700" });
+const russoOne = Russo_One({ subsets: ["latin"], weight: "400" });
+const teko = Teko({ subsets: ["latin"], weight: "600" });
 
 const FONT_CATEGORIES = [
   {
     label: "Bold & Blocky",
     fonts: [
-      { value: "'Bebas Neue', sans-serif", label: "Bebas Neue" },
+      { value: bebasNeue.style.fontFamily, label: "Bebas Neue" },
       { value: "Impact, sans-serif", label: "Impact" },
-      { value: "'Anton', sans-serif", label: "Anton" },
-      { value: "'Black Ops One', sans-serif", label: "Black Ops One" },
+      { value: anton.style.fontFamily, label: "Anton" },
+      { value: blackOpsOne.style.fontFamily, label: "Black Ops One" },
     ],
   },
   {
     label: "Racing & Sport",
     fonts: [
-      { value: "'Racing Sans One', sans-serif", label: "Racing Sans One" },
-      { value: "'Russo One', sans-serif", label: "Russo One" },
-      { value: "'Teko', sans-serif", label: "Teko" },
-      { value: "'Orbitron', sans-serif", label: "Orbitron" },
+      { value: racingSansOne.style.fontFamily, label: "Racing Sans One" },
+      { value: russoOne.style.fontFamily, label: "Russo One" },
+      { value: teko.style.fontFamily, label: "Teko" },
+      { value: orbitron.style.fontFamily, label: "Orbitron" },
     ],
   },
   {
     label: "Classic Sans",
     fonts: [
       { value: "Arial, sans-serif", label: "Arial" },
-      { value: "'Oswald', sans-serif", label: "Oswald" },
-      { value: "'Montserrat', sans-serif", label: "Montserrat" },
-      { value: "'Roboto Condensed', sans-serif", label: "Roboto Condensed" },
+      { value: oswald.style.fontFamily, label: "Oswald" },
+      { value: montserrat.style.fontFamily, label: "Montserrat" },
+      { value: robotoCondensed.style.fontFamily, label: "Roboto Condensed" },
     ],
   },
   {
     label: "Serif & Slab",
     fonts: [
       { value: "Georgia, serif", label: "Georgia" },
-      { value: "'Alfa Slab One', serif", label: "Alfa Slab One" },
-      { value: "'Righteous', sans-serif", label: "Righteous" },
-      { value: "'Bungee', sans-serif", label: "Bungee" },
+      { value: alfaSlabOne.style.fontFamily, label: "Alfa Slab One" },
+      { value: righteous.style.fontFamily, label: "Righteous" },
+      { value: bungee.style.fontFamily, label: "Bungee" },
     ],
   },
   {
     label: "Handwritten & Fun",
     fonts: [
-      { value: "'Permanent Marker', cursive", label: "Permanent Marker" },
-      { value: "'Bangers', cursive", label: "Bangers" },
-      { value: "'Lobster', cursive", label: "Lobster" },
-      { value: "'Pacifico', cursive", label: "Pacifico" },
+      { value: permanentMarker.style.fontFamily, label: "Permanent Marker" },
+      { value: bangers.style.fontFamily, label: "Bangers" },
+      { value: lobster.style.fontFamily, label: "Lobster" },
+      { value: pacifico.style.fontFamily, label: "Pacifico" },
     ],
   },
 ];
 
-// Flat list for backwards compatibility and lookups
 const FONTS = FONT_CATEGORIES.flatMap((category) => category.fonts);
 
 const SIZE_OPTIONS = [
@@ -82,39 +116,6 @@ const TEXT_CASE_OPTIONS = [
 ];
 
 type SideOption = "left" | "right" | "both";
-
-function RetroStripe() {
-  return (
-    <div className="my-8 flex items-center justify-center gap-1">
-      <div className="h-2 w-16 bg-orange-500" />
-      <div className="h-2 w-8 bg-black" />
-      <div className="h-2 w-16 bg-[#FFD700]" />
-      <div className="h-2 w-8 bg-black" />
-      <div className="h-2 w-16 bg-orange-500" />
-    </div>
-  );
-}
-
-function RetroBadge({
-  children,
-  color = "orange",
-}: {
-  children: React.ReactNode;
-  color?: "orange" | "gold" | "black";
-}) {
-  const colors = {
-    orange: "bg-orange-500 text-white border-orange-700",
-    gold: "bg-[#FFD700] text-black border-yellow-600",
-    black: "bg-black text-[#FFD700] border-gray-700",
-  };
-  return (
-    <span
-      className={`inline-block rotate-[-3deg] rounded border-2 border-b-4 px-2 py-0.5 text-xs font-black uppercase tracking-wider ${colors[color]}`}
-    >
-      {children}
-    </span>
-  );
-}
 
 function SideCoverPreview({
   side,
@@ -141,16 +142,16 @@ function SideCoverPreview({
         : text;
 
   return (
-    <div className="relative aspect-square w-full overflow-hidden rounded-none border-2 border-gray-300 bg-gray-100">
+    <div className="relative aspect-square w-full overflow-hidden rounded-[2px] border border-ink/25 bg-paper">
       <Image
         src="/images/products/SideCoverRight.png"
         alt={`Puch Magnum ${side} Side Cover`}
         fill
+        sizes="(max-width: 1024px) 100vw, 50vw"
         className="object-contain"
         style={isLeft ? { transform: "scaleX(-1)" } : undefined}
         priority
       />
-      {/* Embossed Text Overlay */}
       {text && (
         <div
           className="absolute inset-0 flex items-center justify-center"
@@ -179,9 +180,8 @@ function SideCoverPreview({
           </span>
         </div>
       )}
-      {/* Side Label */}
-      <div className="absolute bottom-2 left-2 rounded-none border-2 border-black bg-white px-2 py-1">
-        <span className="text-xs font-black uppercase text-black">
+      <div className="absolute bottom-2 left-2 rounded-[2px] border border-ink bg-cream px-2 py-0.5">
+        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink">
           {side} Side
         </span>
       </div>
@@ -193,7 +193,7 @@ export default function SideCoverCustomizer() {
   const [selectedSide, setSelectedSide] = useState<SideOption>("right");
   const [leftText, setLeftText] = useState("");
   const [rightText, setRightText] = useState("");
-  const [selectedFont, setSelectedFont] = useState("'Bebas Neue', sans-serif");
+  const [selectedFont, setSelectedFont] = useState(bebasNeue.style.fontFamily);
   const [fontSize, setFontSize] = useState(32);
   const [letterSpacing, setLetterSpacing] = useState("0.05em");
   const [textCase, setTextCase] = useState("uppercase");
@@ -238,9 +238,7 @@ export default function SideCoverCustomizer() {
     try {
       const response = await fetch("/api/orders", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           product: "Puch Magnum Side Cover",
           customerName: formData.name,
@@ -249,10 +247,16 @@ export default function SideCoverCustomizer() {
           sideOption: selectedSide,
           leftText: leftText || null,
           rightText: rightText || null,
-          font: FONTS.find((f) => f.value === selectedFont)?.label ?? "Bebas Neue",
-          textSize: SIZE_OPTIONS.find((s) => s.value === fontSize)?.label ?? "M",
-          letterSpacing: LETTER_SPACING_OPTIONS.find((s) => s.value === letterSpacing)?.label ?? "Normal",
-          textCase: TEXT_CASE_OPTIONS.find((c) => c.value === textCase)?.label ?? "UPPERCASE",
+          font:
+            FONTS.find((f) => f.value === selectedFont)?.label ?? "Bebas Neue",
+          textSize:
+            SIZE_OPTIONS.find((s) => s.value === fontSize)?.label ?? "M",
+          letterSpacing:
+            LETTER_SPACING_OPTIONS.find((s) => s.value === letterSpacing)
+              ?.label ?? "Normal",
+          textCase:
+            TEXT_CASE_OPTIONS.find((c) => c.value === textCase)?.label ??
+            "UPPERCASE",
           isCustom,
           estimatedPrice: getPrice(),
           notes: formData.message || null,
@@ -268,7 +272,9 @@ export default function SideCoverCustomizer() {
     } catch (error) {
       console.error("Error submitting order:", error);
       setSubmitError(
-        error instanceof Error ? error.message : "Failed to submit. Please try again."
+        error instanceof Error
+          ? error.message
+          : "Failed to submit. Please try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -276,92 +282,84 @@ export default function SideCoverCustomizer() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-12">
-      {/* Back Link */}
-      <Link
-        href="/shop"
-        className="mb-8 inline-flex items-center gap-2 font-bold text-black transition-colors hover:text-orange-600"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to Shop
-      </Link>
+    <div>
+      {/* Header Band */}
+      <section className="border-b-2 border-ink bg-ink py-12 text-cream">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <Link
+            href="/shop"
+            className="mb-5 inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-ink-muted-dark transition-colors hover:text-amber"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Speed Shop
+          </Link>
 
-      {/* Hero Section */}
-      <div className="mb-8 text-center">
-        <div className="mb-4 flex items-center justify-center gap-3">
-          <Star className="h-8 w-8 text-orange-500" />
-          <Star className="h-6 w-6 text-[#FFD700]" />
-          <Star className="h-8 w-8 text-orange-500" />
-        </div>
-        <h1 className="mb-2 text-4xl font-black uppercase tracking-tighter text-black md:text-5xl">
-          Custom Side Covers
-        </h1>
-        <h2 className="mb-4 text-2xl font-black uppercase tracking-tight text-orange-600 md:text-3xl">
-          Puch Magnum
-        </h2>
-        <p className="mx-auto mb-2 max-w-md text-sm font-bold uppercase tracking-wide text-gray-600">
-          3D Printed • Plain or Custom Text
-        </p>
-        <div className="mb-2 mt-4">
-          <RetroBadge color="orange">Coming Soon</RetroBadge>
-        </div>
-        {/* Pricing Box */}
-        <div className="mx-auto mt-4 max-w-xs rounded-none border-4 border-black bg-white p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-          <div className="mb-2 flex justify-between border-b-2 border-dashed border-gray-300 pb-2">
-            <span className="font-bold text-black">Plain (no text)</span>
-            <span className="font-black text-black">$50</span>
+          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <div>
+              <p className="spec-label mb-2 text-amber">
+                3D Printed PETG · Coming Soon
+              </p>
+              <h1 className="font-display text-5xl font-extrabold uppercase tracking-tight text-cream sm:text-6xl">
+                Puch Magnum Side Covers
+              </h1>
+              <p className="mt-2 text-sm text-ink-muted-dark sm:text-base">
+                Plain or with custom embossed text. Preview your lettering live
+                before joining the waitlist.
+              </p>
+            </div>
+
+            <div className="rounded-[2px] border border-cream/20 bg-graphite p-4 font-mono text-xs">
+              <div className="flex items-center justify-between gap-8 border-b border-cream/15 pb-2">
+                <span className="text-ink-muted-dark">Plain (no text)</span>
+                <span className="font-bold text-cream">$50</span>
+              </div>
+              <div className="flex items-center justify-between gap-8 pt-2">
+                <span className="text-ink-muted-dark">Custom Text</span>
+                <span className="font-bold text-amber">$60</span>
+              </div>
+              <p className="mt-2 text-[10px] uppercase tracking-wider text-ink-muted-dark">
+                Per cover · Free shipping over $99
+              </p>
+            </div>
           </div>
-          <div className="flex justify-between">
-            <span className="font-bold text-black">Custom Text</span>
-            <span className="font-black text-black">$60</span>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        {/* Side Selection */}
+        <div className="mx-auto mb-8 max-w-md">
+          <p className="spec-label mb-2.5 text-center text-ink-muted">
+            Which Side(s)?
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {(["left", "right", "both"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setSelectedSide(option)}
+                className={`rounded-[2px] border-2 border-ink px-3 py-2.5 font-mono text-xs font-bold uppercase tracking-wider transition-colors duration-150 ${
+                  selectedSide === option
+                    ? "bg-ink text-amber"
+                    : "bg-cream text-ink hover:bg-putty"
+                }`}
+              >
+                {option === "both" ? "Both Sides" : `${option} Only`}
+              </button>
+            ))}
           </div>
-          <p className="mt-2 text-center text-xs text-gray-500">
-            per cover • + shipping
-          </p>
-          <p className="text-center text-xs font-bold text-orange-600">
-            Free shipping on orders over $99
-          </p>
         </div>
-      </div>
 
-      <RetroStripe />
-
-      {/* Side Selection */}
-      <div className="mx-auto mb-8 max-w-md">
-        <label className="mb-3 block text-center text-sm font-black uppercase text-black">
-          Which Side(s)?
-        </label>
-        <div className="flex gap-2">
-          {(["left", "right", "both"] as const).map((option) => (
-            <button
-              key={option}
-              onClick={() => setSelectedSide(option)}
-              className={`flex-1 rounded-none border-2 border-black px-4 py-3 text-sm font-bold uppercase transition-all ${
-                selectedSide === option
-                  ? "bg-black text-[#FFD700]"
-                  : "bg-white text-black hover:bg-gray-100"
-              }`}
-            >
-              {option === "both" ? "Both Sides" : `${option} Only`}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Preview and Customization Section */}
-      <div className="mx-auto max-w-5xl">
+        {/* Preview + Controls */}
         <div className="grid gap-8 lg:grid-cols-2">
           {/* Preview Panel */}
-          <Card className="overflow-hidden rounded-none border-4 border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
-            <div className="border-b-4 border-black bg-gradient-to-r from-amber-50 via-white to-amber-50 px-4 py-3">
-              <div className="flex items-center gap-2">
-                <Type className="h-5 w-5 text-black" />
-                <h3 className="text-lg font-black uppercase text-black">
-                  Preview
-                </h3>
-              </div>
+          <div className="overflow-hidden rounded-[3px] border-2 border-ink bg-cream">
+            <div className="flex items-center gap-2 border-b border-ink/20 bg-putty px-4 py-3">
+              <Type className="h-4 w-4 text-rust" />
+              <h2 className="font-display text-xl font-extrabold uppercase tracking-wide text-ink">
+                Live Preview
+              </h2>
             </div>
-            <CardContent className="p-4">
+            <div className="p-5">
               {selectedSide === "both" ? (
                 <div className="grid grid-cols-2 gap-4">
                   <SideCoverPreview
@@ -392,29 +390,26 @@ export default function SideCoverCustomizer() {
                 />
               )}
               {!hasCustomText() && (
-                <p className="mt-3 text-center text-sm text-gray-500">
-                  Add custom text below, or order plain for $50/cover • +
-                  shipping
+                <p className="mt-3 text-center font-mono text-xs text-ink-muted">
+                  Add custom text to preview embossing, or order plain ($50 /
+                  cover).
                 </p>
               )}
-            </CardContent>
-          </Card>
-
-          {/* Customization Controls */}
-          <Card className="overflow-hidden rounded-none border-4 border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
-            <div className="border-b-4 border-black bg-gradient-to-r from-amber-50 via-white to-amber-50 px-4 py-3">
-              <div className="flex items-center gap-2">
-                <Printer className="h-5 w-5 text-black" />
-                <h3 className="text-lg font-black uppercase text-black">
-                  Customize
-                </h3>
-              </div>
             </div>
-            <CardContent className="space-y-6 p-4">
-              {/* Text Input(s) */}
+          </div>
+
+          {/* Controls Panel */}
+          <div className="overflow-hidden rounded-[3px] border-2 border-ink bg-cream">
+            <div className="flex items-center gap-2 border-b border-ink/20 bg-putty px-4 py-3">
+              <Printer className="h-4 w-4 text-rust" />
+              <h2 className="font-display text-xl font-extrabold uppercase tracking-wide text-ink">
+                Customize
+              </h2>
+            </div>
+            <div className="space-y-5 p-5">
               {(selectedSide === "left" || selectedSide === "both") && (
                 <div>
-                  <label className="mb-2 block text-sm font-black uppercase text-black">
+                  <label className="spec-label mb-1.5 block text-ink">
                     Left Side Text
                   </label>
                   <Input
@@ -423,9 +418,9 @@ export default function SideCoverCustomizer() {
                     onChange={(e) => handleTextChange("left", e.target.value)}
                     placeholder="e.g., PEDAL CODE"
                     maxLength={15}
-                    className="rounded-none border-2 border-black bg-white text-black placeholder:text-gray-400 focus:ring-orange-500"
+                    className="bg-paper/60"
                   />
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 font-mono text-[11px] text-ink-muted">
                     {leftText.length}/15 characters
                   </p>
                 </div>
@@ -433,7 +428,7 @@ export default function SideCoverCustomizer() {
 
               {(selectedSide === "right" || selectedSide === "both") && (
                 <div>
-                  <label className="mb-2 block text-sm font-black uppercase text-black">
+                  <label className="spec-label mb-1.5 block text-ink">
                     Right Side Text
                   </label>
                   <Input
@@ -442,9 +437,9 @@ export default function SideCoverCustomizer() {
                     onChange={(e) => handleTextChange("right", e.target.value)}
                     placeholder="e.g., ARMY"
                     maxLength={15}
-                    className="rounded-none border-2 border-black bg-white text-black placeholder:text-gray-400 focus:ring-orange-500"
+                    className="bg-paper/60"
                   />
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 font-mono text-[11px] text-ink-muted">
                     {rightText.length}/15 characters
                   </p>
                 </div>
@@ -452,20 +447,20 @@ export default function SideCoverCustomizer() {
 
               {/* Font Selection */}
               <div>
-                <label className="mb-2 block text-sm font-black uppercase text-black">
+                <label className="spec-label mb-1.5 block text-ink">
                   Font Style
                 </label>
                 <select
                   value={selectedFont}
                   onChange={(e) => setSelectedFont(e.target.value)}
-                  className="w-full rounded-none border-2 border-black bg-white px-3 py-2 text-black focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="h-10 w-full rounded-[2px] border border-ink/30 bg-paper/60 px-3 text-sm text-ink focus:border-ink focus:outline-none"
                   style={{ fontFamily: selectedFont }}
                 >
                   {FONT_CATEGORIES.map((category) => (
                     <optgroup key={category.label} label={category.label}>
                       {category.fonts.map((font) => (
                         <option
-                          key={font.value}
+                          key={font.label}
                           value={font.value}
                           style={{ fontFamily: font.value }}
                         >
@@ -475,29 +470,30 @@ export default function SideCoverCustomizer() {
                     </optgroup>
                   ))}
                 </select>
-                {/* Font Preview */}
                 <div
-                  className="mt-2 rounded-none border border-gray-300 bg-gray-50 px-3 py-2 text-center text-lg"
+                  className="mt-2 rounded-[2px] border border-ink/15 bg-paper px-3 py-2 text-center text-lg text-ink"
                   style={{ fontFamily: selectedFont }}
                 >
-                  {FONTS.find((f) => f.value === selectedFont)?.label ?? "Preview"}
+                  {FONTS.find((f) => f.value === selectedFont)?.label ??
+                    "Preview"}
                 </div>
               </div>
 
-              {/* Size Selection */}
+              {/* Text Size */}
               <div>
-                <label className="mb-2 block text-sm font-black uppercase text-black">
+                <label className="spec-label mb-1.5 block text-ink">
                   Text Size
                 </label>
-                <div className="flex gap-1">
+                <div className="grid grid-cols-5 gap-1.5">
                   {SIZE_OPTIONS.map((size) => (
                     <button
                       key={size.value}
+                      type="button"
                       onClick={() => setFontSize(size.value)}
-                      className={`flex-1 rounded-none border-2 border-black px-2 py-2 text-sm font-bold uppercase transition-all ${
+                      className={`rounded-[2px] border border-ink py-2 font-mono text-xs font-bold uppercase transition-colors ${
                         fontSize === size.value
-                          ? "bg-black text-[#FFD700]"
-                          : "bg-white text-black hover:bg-gray-100"
+                          ? "bg-ink text-amber"
+                          : "bg-paper text-ink hover:bg-putty"
                       }`}
                     >
                       {size.label}
@@ -508,18 +504,19 @@ export default function SideCoverCustomizer() {
 
               {/* Letter Spacing */}
               <div>
-                <label className="mb-2 block text-sm font-black uppercase text-black">
+                <label className="spec-label mb-1.5 block text-ink">
                   Letter Spacing
                 </label>
-                <div className="flex gap-1">
+                <div className="grid grid-cols-4 gap-1.5">
                   {LETTER_SPACING_OPTIONS.map((spacing) => (
                     <button
                       key={spacing.value}
+                      type="button"
                       onClick={() => setLetterSpacing(spacing.value)}
-                      className={`flex-1 rounded-none border-2 border-black px-2 py-2 text-xs font-bold uppercase transition-all ${
+                      className={`rounded-[2px] border border-ink py-2 font-mono text-[11px] font-bold uppercase transition-colors ${
                         letterSpacing === spacing.value
-                          ? "bg-black text-[#FFD700]"
-                          : "bg-white text-black hover:bg-gray-100"
+                          ? "bg-ink text-amber"
+                          : "bg-paper text-ink hover:bg-putty"
                       }`}
                     >
                       {spacing.label}
@@ -530,18 +527,19 @@ export default function SideCoverCustomizer() {
 
               {/* Text Case */}
               <div>
-                <label className="mb-2 block text-sm font-black uppercase text-black">
+                <label className="spec-label mb-1.5 block text-ink">
                   Text Case
                 </label>
-                <div className="flex gap-2">
+                <div className="grid grid-cols-3 gap-1.5">
                   {TEXT_CASE_OPTIONS.map((option) => (
                     <button
                       key={option.value}
+                      type="button"
                       onClick={() => setTextCase(option.value)}
-                      className={`flex-1 rounded-none border-2 border-black px-3 py-2 text-xs font-bold transition-all ${
+                      className={`rounded-[2px] border border-ink py-2 font-mono text-xs font-bold transition-colors ${
                         textCase === option.value
-                          ? "bg-black text-[#FFD700]"
-                          : "bg-white text-black hover:bg-gray-100"
+                          ? "bg-ink text-amber"
+                          : "bg-paper text-ink hover:bg-putty"
                       }`}
                     >
                       {option.label}
@@ -550,197 +548,197 @@ export default function SideCoverCustomizer() {
                 </div>
               </div>
 
-              {/* Product Info */}
-              <div className="rounded-none border-2 border-dashed border-gray-400 bg-amber-50 p-3">
-                <p className="mb-2 text-xs font-black uppercase text-black">
-                  What You Get:
-                </p>
-                <ul className="space-y-1 text-xs text-gray-700">
-                  <li className="flex items-start gap-1">
-                    <span className="font-bold text-orange-500">+</span>
+              {/* Specs */}
+              <div className="rounded-[2px] border border-dashed border-ink/30 bg-paper p-3.5">
+                <p className="spec-label mb-2 text-ink">What You Get</p>
+                <ul className="space-y-1 text-xs text-ink-muted">
+                  <li className="flex items-start gap-1.5">
+                    <span className="font-mono font-bold text-rust">+</span>
                     {selectedSide === "both"
                       ? "2x 3D printed Puch Magnum side covers (left & right)"
                       : `1x 3D printed Puch Magnum ${selectedSide} side cover`}
                   </li>
-                  <li className="flex items-start gap-1">
-                    <span className="font-bold text-orange-500">+</span>
+                  <li className="flex items-start gap-1.5">
+                    <span className="font-mono font-bold text-rust">+</span>
                     Custom embossed text of your choice
                   </li>
-                  <li className="flex items-start gap-1">
-                    <span className="font-bold text-orange-500">+</span>
+                  <li className="flex items-start gap-1.5">
+                    <span className="font-mono font-bold text-rust">+</span>
                     Durable PETG material
                   </li>
-                  <li className="flex items-start gap-1">
-                    <span className="font-bold text-orange-500">+</span>
+                  <li className="flex items-start gap-1.5">
+                    <span className="font-mono font-bold text-rust">+</span>
                     Direct fit for Puch Magnum models
                   </li>
                 </ul>
               </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
-      <RetroStripe />
-
-      {/* Contact Form */}
-      <div className="mx-auto max-w-2xl">
-        <Card className="overflow-hidden rounded-none border-4 border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
-          <div className="border-b-4 border-black bg-gradient-to-r from-[#FFD700] via-amber-400 to-[#FFD700] px-4 py-3">
-            <h3 className="text-center text-xl font-black uppercase text-black">
-              Get Notified When Available
-            </h3>
+            </div>
           </div>
-          <CardContent className="p-6">
-            {formSubmitted ? (
-              <div className="text-center">
-                <div className="mb-4 text-4xl">&#10003;</div>
-                <h4 className="mb-2 text-xl font-black uppercase text-black">
-                  You&apos;re on the list!
-                </h4>
-                <p className="text-gray-600">
-                  Your email client should have opened with your details.
-                  We&apos;ll notify you when side covers are ready!
-                </p>
-                <Button
-                  onClick={() => setFormSubmitted(false)}
-                  className="mt-4 rounded-none border-2 border-black bg-black text-[#FFD700] hover:bg-gray-900"
-                >
-                  Customize Another
-                </Button>
-              </div>
-            ) : (
-              <form onSubmit={handleFormSubmit} className="space-y-4">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div>
-                    <label className="mb-2 block text-sm font-black uppercase text-black">
-                      Name
-                    </label>
-                    <Input
-                      type="text"
-                      value={formData.name}
-                      onChange={(e) =>
-                        setFormData({ ...formData, name: e.target.value })
-                      }
-                      required
-                      className="rounded-none border-2 border-black bg-white text-black"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-2 block text-sm font-black uppercase text-black">
-                      Email
-                    </label>
-                    <Input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) =>
-                        setFormData({ ...formData, email: e.target.value })
-                      }
-                      required
-                      className="rounded-none border-2 border-black bg-white text-black"
-                    />
-                  </div>
-                </div>
+        </div>
 
-                {/* Order Summary */}
-                <div className="rounded-none border-2 border-black bg-gray-50 p-3">
-                  <p className="mb-1 text-xs font-black uppercase text-gray-600">
-                    Your Order:
+        <div className="spec-rule my-12" aria-hidden="true" />
+
+        {/* Waitlist Form */}
+        <div className="mx-auto max-w-2xl">
+          <div className="overflow-hidden rounded-[3px] border-2 border-ink bg-cream">
+            <div className="border-b-2 border-ink bg-amber px-5 py-3.5 text-center">
+              <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-ink">
+                Get Notified When Available
+              </h2>
+            </div>
+            <div className="p-6">
+              {formSubmitted ? (
+                <div className="py-4 text-center">
+                  <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-[2px] border-2 border-ink bg-amber text-ink">
+                    <Check className="h-5 w-5" />
+                  </div>
+                  <h3 className="font-display text-2xl font-extrabold uppercase text-ink">
+                    You&apos;re on the list!
+                  </h3>
+                  <p className="mt-1 text-sm text-ink-muted">
+                    We&apos;ll notify you as soon as side covers are ready to
+                    print and ship.
                   </p>
-                  <p className="text-sm font-bold text-black">
-                    {selectedSide === "both"
-                      ? "Both Sides"
-                      : `${selectedSide.charAt(0).toUpperCase() + selectedSide.slice(1)} Side Only`}
-                    {" • "}
-                    {hasCustomText() ? "Custom" : "Plain"}
-                  </p>
-                  {hasCustomText() && (
-                    <>
-                      {(selectedSide === "left" || selectedSide === "both") &&
-                        leftText && (
-                          <p className="text-xs text-gray-600">
-                            Left: &quot;{leftText}&quot;
-                          </p>
-                        )}
-                      {(selectedSide === "right" || selectedSide === "both") &&
-                        rightText && (
-                          <p className="text-xs text-gray-600">
-                            Right: &quot;{rightText}&quot;
-                          </p>
-                        )}
-                      <p className="mt-1 text-xs text-gray-600">
-                        Font:{" "}
-                        {FONTS.find((f) => f.value === selectedFont)?.label} |
-                        Size:{" "}
-                        {SIZE_OPTIONS.find((s) => s.value === fontSize)?.label} |
-                        Spacing:{" "}
-                        {LETTER_SPACING_OPTIONS.find((s) => s.value === letterSpacing)?.label} |
-                        Case:{" "}
-                        {TEXT_CASE_OPTIONS.find((c) => c.value === textCase)?.label}
+                  <button
+                    type="button"
+                    onClick={() => setFormSubmitted(false)}
+                    className="btn-ink mt-5"
+                  >
+                    Customize Another
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleFormSubmit} className="space-y-4">
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div>
+                      <label className="spec-label mb-1.5 block text-ink">
+                        Name
+                      </label>
+                      <Input
+                        type="text"
+                        value={formData.name}
+                        onChange={(e) =>
+                          setFormData({ ...formData, name: e.target.value })
+                        }
+                        required
+                        className="bg-paper/60"
+                      />
+                    </div>
+                    <div>
+                      <label className="spec-label mb-1.5 block text-ink">
+                        Email
+                      </label>
+                      <Input
+                        type="email"
+                        value={formData.email}
+                        onChange={(e) =>
+                          setFormData({ ...formData, email: e.target.value })
+                        }
+                        required
+                        className="bg-paper/60"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Order Summary */}
+                  <div className="rounded-[2px] border border-ink/25 bg-paper p-4">
+                    <p className="spec-label mb-1 text-ink-muted">
+                      Your Configuration
+                    </p>
+                    <p className="text-sm font-semibold text-ink">
+                      {selectedSide === "both"
+                        ? "Both Sides"
+                        : `${selectedSide.charAt(0).toUpperCase() + selectedSide.slice(1)} Side Only`}
+                      {" · "}
+                      {hasCustomText() ? "Custom" : "Plain"}
+                    </p>
+                    {hasCustomText() && (
+                      <div className="mt-1 space-y-0.5 font-mono text-xs text-ink-muted">
+                        {(selectedSide === "left" || selectedSide === "both") &&
+                          leftText && <p>Left: &quot;{leftText}&quot;</p>}
+                        {(selectedSide === "right" ||
+                          selectedSide === "both") &&
+                          rightText && <p>Right: &quot;{rightText}&quot;</p>}
+                        <p>
+                          Font:{" "}
+                          {FONTS.find((f) => f.value === selectedFont)?.label} |
+                          Size:{" "}
+                          {SIZE_OPTIONS.find((s) => s.value === fontSize)?.label}{" "}
+                          | Spacing:{" "}
+                          {
+                            LETTER_SPACING_OPTIONS.find(
+                              (s) => s.value === letterSpacing,
+                            )?.label
+                          }{" "}
+                          | Case:{" "}
+                          {
+                            TEXT_CASE_OPTIONS.find((c) => c.value === textCase)
+                              ?.label
+                          }
+                        </p>
+                      </div>
+                    )}
+                    <p className="mt-2 font-mono text-lg font-bold text-ink">
+                      Estimated Total: {getPrice()}
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="spec-label mb-1.5 block text-ink">
+                      Additional Notes (Optional)
+                    </label>
+                    <Textarea
+                      value={formData.message}
+                      onChange={(e) =>
+                        setFormData({ ...formData, message: e.target.value })
+                      }
+                      placeholder="Any special requests, color preferences, questions, etc."
+                      rows={3}
+                      className="bg-paper/60"
+                    />
+                  </div>
+
+                  {submitError && (
+                    <div className="rounded-[2px] border border-rust bg-rust/10 p-3 text-center">
+                      <p className="text-sm font-semibold text-rust">
+                        {submitError}
                       </p>
-                    </>
+                    </div>
                   )}
-                  <p className="mt-2 text-lg font-black text-black">
-                    Total: {getPrice()}
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="btn-amber w-full py-3.5 text-sm"
+                  >
+                    {isSubmitting ? (
+                      "Submitting..."
+                    ) : (
+                      <>
+                        <Send className="h-4 w-4" />
+                        Join Waitlist
+                      </>
+                    )}
+                  </button>
+
+                  <p className="text-center font-mono text-[11px] text-ink-muted">
+                    We&apos;ll notify you when side covers are ready to order.
                   </p>
-                </div>
+                </form>
+              )}
+            </div>
+          </div>
 
-                <div>
-                  <label className="mb-2 block text-sm font-black uppercase text-black">
-                    Additional Notes (Optional)
-                  </label>
-                  <Textarea
-                    value={formData.message}
-                    onChange={(e) =>
-                      setFormData({ ...formData, message: e.target.value })
-                    }
-                    placeholder="Any special requests, color preferences, questions, etc."
-                    rows={3}
-                    className="rounded-none border-2 border-black bg-white text-black placeholder:text-gray-400"
-                  />
-                </div>
-
-                {submitError && (
-                  <div className="rounded-none border-2 border-red-500 bg-red-50 p-3 text-center">
-                    <p className="text-sm font-bold text-red-600">{submitError}</p>
-                  </div>
-                )}
-
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full rounded-none border-2 border-black bg-[#FFD700] py-6 text-lg font-black uppercase text-black transition-all hover:bg-yellow-400 hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {isSubmitting ? (
-                    "Submitting..."
-                  ) : (
-                    <>
-                      <Send className="mr-2 h-5 w-5" />
-                      Join Waitlist
-                    </>
-                  )}
-                </Button>
-
-                <p className="text-center text-xs text-gray-500">
-                  We&apos;ll notify you when side covers are ready to order
-                </p>
-              </form>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Additional Info */}
-      <div className="mx-auto mt-8 max-w-2xl text-center">
-        <div className="rounded-none border-4 border-black bg-black px-6 py-4 shadow-[6px_6px_0px_0px_rgba(255,165,0,1)]">
-          <h4 className="mb-2 text-lg font-black uppercase text-[#FFD700]">
-            About 3D Printing
-          </h4>
-          <p className="text-sm text-white">
-            Each cover is printed on demand using high-quality PETG filament.
-            Please allow 3-5 business days for production. The embossed text is
-            printed as part of the cover for a clean, integrated look.
-          </p>
+          <div className="mt-6 rounded-[3px] border border-cream/20 bg-ink p-5 text-center text-cream">
+            <h3 className="font-display text-xl font-extrabold uppercase tracking-wide text-amber">
+              About 3D Printing
+            </h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-ink-muted-dark">
+              Each cover is printed on demand using high-quality PETG filament.
+              Please allow 3–5 business days for production. The embossed text
+              is printed as part of the cover for a clean, integrated look.
+            </p>
+          </div>
         </div>
       </div>
     </div>

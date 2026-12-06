@@ -1,6 +1,14 @@
 "use client";
 
-import { ShoppingCart, X, Plus, Minus, Trash2, Loader2, ExternalLink } from "lucide-react";
+import {
+  ShoppingCart,
+  X,
+  Plus,
+  Minus,
+  Trash2,
+  Loader2,
+  ExternalLink,
+} from "lucide-react";
 import { useCart } from "./cart-context";
 import Image from "next/image";
 
@@ -9,8 +17,8 @@ function parsePrice(price: string): number {
   return match?.[1] ? parseFloat(match[1]) : 0;
 }
 
-function formatPrice(cents: number): string {
-  return `$${cents.toFixed(2)}`;
+function formatPrice(amount: number): string {
+  return `$${amount.toFixed(2)}`;
 }
 
 export function CartButton() {
@@ -18,13 +26,14 @@ export function CartButton() {
 
   return (
     <button
+      type="button"
       onClick={() => setIsOpen(true)}
-      className="fixed right-4 top-20 z-40 flex items-center gap-2 rounded-none border-2 border-black bg-[#FFD700] px-4 py-2 font-black uppercase text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all hover:bg-yellow-400 hover:shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]"
+      className="btn-amber fixed right-4 top-20 z-30"
     >
       {isLoading ? (
-        <Loader2 className="h-5 w-5 animate-spin" />
+        <Loader2 className="h-4 w-4 animate-spin" />
       ) : (
-        <ShoppingCart className="h-5 w-5" />
+        <ShoppingCart className="h-4 w-4" />
       )}
       <span>Cart ({itemCount})</span>
     </button>
@@ -54,50 +63,62 @@ export function CartDrawer() {
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-40 bg-black/50"
+        className="fixed inset-0 z-50 bg-ink/60"
         onClick={() => setIsOpen(false)}
+        aria-hidden="true"
       />
 
       {/* Drawer */}
-      <div className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col border-l-4 border-black bg-white shadow-[-8px_0px_0px_0px_rgba(0,0,0,1)]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Shopping Cart"
+        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col border-l-2 border-ink bg-paper text-ink"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between border-b-4 border-black bg-black p-4">
-          <div className="flex items-center gap-2">
-            <h2 className="text-xl font-black uppercase text-[#FFD700]">
+        <div className="flex items-center justify-between border-b border-cream/15 bg-ink px-5 py-4 text-cream">
+          <div className="flex items-center gap-2.5">
+            <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-amber">
               Your Cart ({items.length})
             </h2>
             {isShopifyCart && (
-              <span className="rounded-none border border-green-500 bg-green-500/20 px-2 py-0.5 text-xs font-bold text-green-400">
+              <span className="rounded-[2px] border border-amber/40 bg-amber/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber">
                 Synced
               </span>
             )}
           </div>
           <button
+            type="button"
             onClick={() => setIsOpen(false)}
-            className="text-white hover:text-[#FFD700]"
+            aria-label="Close cart"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-cream/20 text-cream transition-colors hover:border-amber hover:text-amber"
           >
-            <X className="h-6 w-6" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Loading overlay */}
         {isLoading && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-paper/85">
             <div className="flex flex-col items-center gap-2">
-              <Loader2 className="h-8 w-8 animate-spin text-[#FFD700]" />
-              <span className="font-bold text-gray-600">Updating cart...</span>
+              <Loader2 className="h-7 w-7 animate-spin text-ink" />
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-ink-muted">
+                Updating cart...
+              </span>
             </div>
           </div>
         )}
 
         {/* Items */}
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex-1 overflow-y-auto p-5">
           {items.length === 0 ? (
-            <div className="py-12 text-center">
-              <ShoppingCart className="mx-auto mb-4 h-16 w-16 text-gray-300" />
-              <p className="font-bold text-gray-500">Your cart is empty</p>
-              <p className="mt-2 text-sm text-gray-400">
-                Add some moped parts to get started!
+            <div className="py-14 text-center">
+              <ShoppingCart className="mx-auto mb-4 h-12 w-12 text-ink/25" />
+              <p className="font-display text-xl font-bold uppercase text-ink">
+                Your cart is empty
+              </p>
+              <p className="mt-1 text-sm text-ink-muted">
+                Add some 3D printed moped parts to get started.
               </p>
             </div>
           ) : (
@@ -107,68 +128,76 @@ export function CartDrawer() {
                 return (
                   <div
                     key={item.variantId}
-                    className="border-4 border-black bg-amber-50 p-4"
+                    className="rounded-[2px] border border-ink/25 bg-cream p-4"
                   >
                     <div className="mb-3 flex items-start gap-3">
                       {item.image && (
-                        <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden border-2 border-black bg-white">
+                        <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-[2px] border border-ink/20 bg-paper">
                           <Image
                             src={item.image}
                             alt={item.name}
                             fill
+                            sizes="64px"
                             className="object-contain"
                           />
                         </div>
                       )}
-                      <div className="flex-1">
-                        <h3 className="font-black uppercase text-black">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-display text-lg font-bold uppercase leading-tight text-ink">
                           {item.name}
                         </h3>
-                        <p className="text-sm font-bold text-gray-600">
+                        <p className="mt-0.5 font-mono text-xs text-ink-muted">
                           {item.price} each
                         </p>
                       </div>
                       <button
+                        type="button"
                         onClick={() => void removeItem(item.variantId)}
                         disabled={isLoading}
-                        className="rounded-none border-2 border-red-500 bg-red-500 p-1 text-white hover:bg-red-600 disabled:opacity-50"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-rust/40 text-rust transition-colors hover:bg-rust hover:text-cream disabled:opacity-50"
                         aria-label="Remove item"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
 
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1">
+                    <div className="flex items-center justify-between border-t border-ink/15 pt-3">
+                      <div className="flex items-center">
                         <button
+                          type="button"
                           onClick={() =>
-                            void updateQuantity(item.variantId, item.quantity - 1)
+                            void updateQuantity(
+                              item.variantId,
+                              item.quantity - 1,
+                            )
                           }
                           disabled={isLoading}
-                          className="rounded-none border-2 border-black bg-black p-2 text-white hover:bg-gray-800 disabled:opacity-50"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-l-[2px] border border-ink bg-ink text-cream transition-colors hover:bg-amber hover:text-ink disabled:opacity-50"
                           aria-label="Decrease quantity"
                         >
-                          <Minus className="h-4 w-4" />
+                          <Minus className="h-3.5 w-3.5" />
                         </button>
-                        <span className="w-12 border-2 border-black bg-black py-2 text-center font-black text-[#FFD700]">
+                        <span className="inline-flex h-8 w-10 items-center justify-center border-y border-ink bg-cream font-mono text-xs font-bold text-ink">
                           {item.quantity}
                         </span>
                         <button
+                          type="button"
                           onClick={() =>
-                            void updateQuantity(item.variantId, item.quantity + 1)
+                            void updateQuantity(
+                              item.variantId,
+                              item.quantity + 1,
+                            )
                           }
                           disabled={isLoading}
-                          className="rounded-none border-2 border-black bg-black p-2 text-white hover:bg-gray-800 disabled:opacity-50"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-r-[2px] border border-ink bg-ink text-cream transition-colors hover:bg-amber hover:text-ink disabled:opacity-50"
                           aria-label="Increase quantity"
                         >
-                          <Plus className="h-4 w-4" />
+                          <Plus className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <div className="text-right">
-                        <p className="text-lg font-black text-black">
-                          {formatPrice(itemTotal)}
-                        </p>
-                      </div>
+                      <p className="font-mono text-base font-bold text-ink">
+                        {formatPrice(itemTotal)}
+                      </p>
                     </div>
                   </div>
                 );
@@ -179,20 +208,19 @@ export function CartDrawer() {
 
         {/* Footer */}
         {items.length > 0 && (
-          <div className="border-t-4 border-black bg-white p-4">
-            <div className="mb-4 flex items-center justify-between border-b-2 border-dashed border-gray-400 pb-4">
-              <span className="text-lg font-black uppercase text-black">
-                Subtotal
-              </span>
-              <span className="text-2xl font-black text-black">
+          <div className="border-t-2 border-ink bg-cream p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <span className="spec-label text-ink-muted">Subtotal</span>
+              <span className="font-mono text-2xl font-bold text-ink">
                 {formatPrice(subtotal)}
               </span>
             </div>
+            <div className="spec-rule mb-4" aria-hidden="true" />
             <a
               href={checkoutUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={`mb-3 flex w-full items-center justify-center gap-2 rounded-none border-4 border-black bg-[#FFD700] py-4 font-black uppercase text-black transition-all hover:bg-yellow-400 hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] ${
+              className={`btn-amber mb-3 w-full py-3.5 ${
                 isLoading || checkoutUrl === "#"
                   ? "pointer-events-none opacity-50"
                   : ""
@@ -200,7 +228,7 @@ export function CartDrawer() {
             >
               {isLoading ? (
                 <>
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                   Processing...
                 </>
               ) : (
@@ -211,16 +239,16 @@ export function CartDrawer() {
               )}
             </a>
             <button
+              type="button"
               onClick={() => clearCart()}
               disabled={isLoading}
-              className="w-full py-2 text-sm font-bold text-gray-500 underline hover:text-red-500 disabled:opacity-50"
+              className="w-full py-1.5 font-mono text-xs text-ink-muted underline underline-offset-4 transition-colors hover:text-rust disabled:opacity-50"
             >
               Clear Cart
             </button>
             {isShopifyCart && (
-              <p className="mt-3 text-center text-xs text-gray-400">
-                Your cart is synced with Shopify and will persist across
-                sessions.
+              <p className="mt-2 text-center font-mono text-[10px] text-ink-muted">
+                Cart synced with Shopify across sessions.
               </p>
             )}
           </div>
