@@ -462,8 +462,16 @@ export class RunnerRenderer {
         this.drawTelegraphAveSkyline(ctx, w, horizonY, palette, distanceM, elapsedSec);
         break;
       }
+      case "alameda-pier": {
+        this.drawAlamedaPierSkyline(ctx, w, horizonY, distanceM, elapsedSec);
+        break;
+      }
       case "bay-bridge": {
         this.drawBayBridgeSkyline(ctx, w, horizonY, palette, distanceM, elapsedSec);
+        break;
+      }
+      case "caldecott-tunnel": {
+        this.drawCaldecottTunnelSkyline(ctx, w, horizonY, distanceM, elapsedSec);
         break;
       }
       case "west-oakland": {
@@ -888,6 +896,117 @@ export class RunnerRenderer {
       // Water reflection
       ctx.fillStyle = "rgba(147, 197, 253, 0.25)";
       ctx.fillRect(lx - 2, deckY + 6, 4, 8);
+    }
+  }
+
+  private drawAlamedaPierSkyline(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    horizonY: number,
+    distanceM: number,
+    elapsedSec: number,
+  ): void {
+    const bayH = 26;
+    const waterTop = horizonY - bayH;
+    const waterGrad = ctx.createLinearGradient(0, waterTop, 0, horizonY);
+    waterGrad.addColorStop(0, "#0369A1");
+    waterGrad.addColorStop(1, "#0C4A6E");
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(-50, waterTop, w + 100, bayH + 4);
+
+    const tile = 780;
+    const scroll = (distanceM * 3.2) % tile;
+    for (let base = -scroll; base < w + tile; base += tile) {
+      const cx = base + 220;
+      ctx.fillStyle = "#334155";
+      ctx.strokeStyle = "#09090B";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, waterTop + 2);
+      ctx.lineTo(cx + 18, waterTop - 22);
+      ctx.lineTo(cx + 210, waterTop - 22);
+      ctx.lineTo(cx + 228, waterTop + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#64748B";
+      ctx.fillRect(cx + 8, waterTop - 26, 208, 5);
+      ctx.strokeRect(cx + 8, waterTop - 26, 208, 5);
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(cx + 112, waterTop - 58, 36, 32);
+      ctx.strokeRect(cx + 112, waterTop - 58, 36, 32);
+      ctx.fillStyle = "#FACC15";
+      ctx.font = `900 9px ${this.fontRusso}`;
+      ctx.textAlign = "center";
+      ctx.fillText("12", cx + 130, waterTop - 40);
+      ctx.strokeStyle = "#94A3B8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + 130, waterTop - 58);
+      ctx.lineTo(cx + 130, waterTop - 84);
+      ctx.moveTo(cx + 120, waterTop - 72);
+      ctx.lineTo(cx + 140, waterTop - 72);
+      ctx.stroke();
+
+      const hx = base + 560;
+      ctx.fillStyle = "#475569";
+      ctx.strokeStyle = "#09090B";
+      ctx.beginPath();
+      ctx.moveTo(hx, waterTop + 2);
+      ctx.lineTo(hx, waterTop - 26);
+      ctx.quadraticCurveTo(hx + 52, waterTop - 48, hx + 104, waterTop - 26);
+      ctx.lineTo(hx + 104, waterTop + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < 8; i++) {
+      const gx = (((i * 119 - distanceM * 5) % w) + w) % w;
+      const gy = waterTop + 6 + (i % 3) * 6;
+      const alpha = 0.25 + 0.25 * Math.sin(elapsedSec * 5 + i);
+      ctx.fillStyle = `rgba(254, 240, 138, ${alpha})`;
+      ctx.fillRect(gx, gy, 24, 2);
+    }
+
+    this.drawPalmTrees(ctx, w, horizonY, distanceM);
+  }
+
+  private drawCaldecottTunnelSkyline(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    horizonY: number,
+    distanceM: number,
+    elapsedSec: number,
+  ): void {
+    ctx.fillStyle = "#18181B";
+    ctx.fillRect(-50, 0, w + 100, horizonY + 4);
+    ctx.fillStyle = "#27272A";
+    ctx.fillRect(-50, horizonY - 46, w + 100, 46);
+    ctx.strokeStyle = "#E09F1F";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-50, horizonY - 46);
+    ctx.lineTo(w + 50, horizonY - 46);
+    ctx.stroke();
+
+    const ribStep = 140;
+    const scroll = (distanceM * 11) % ribStep;
+    for (let rx = -scroll; rx < w + ribStep; rx += ribStep) {
+      ctx.fillStyle = "#09090B";
+      ctx.fillRect(rx, 0, 14, horizonY);
+      const lampX = rx + ribStep * 0.5;
+      const flicker = 0.88 + 0.12 * Math.sin(elapsedSec * 12 + rx * 0.1);
+      const cone = ctx.createRadialGradient(lampX, 18, 4, lampX, 24, 90);
+      cone.addColorStop(0, `rgba(251, 191, 36, ${0.42 * flicker})`);
+      cone.addColorStop(1, "rgba(251, 191, 36, 0)");
+      ctx.fillStyle = cone;
+      ctx.fillRect(lampX - 90, 0, 180, horizonY);
+      ctx.fillStyle = "#FEF08A";
+      ctx.fillRect(lampX - 18, 8, 36, 7);
+      ctx.strokeStyle = "#09090B";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(lampX - 18, 8, 36, 7);
     }
   }
 

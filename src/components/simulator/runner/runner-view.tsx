@@ -43,6 +43,7 @@ import {
   stepRunner,
 } from "@/lib/simulator/runner/runner-sim";
 import { getActiveBike, useSimStore } from "@/lib/simulator/store/sim-store";
+import { MopedPreviewSvg } from "../shared/bike-frame-svg";
 import { RunnerLeaderboard } from "./runner-leaderboard";
 
 const MAKE_NAMES: Record<SimBikeMake, string> = {
@@ -1819,8 +1820,21 @@ export function RunnerView() {
             </p>
           </div>
 
-          {/* Active Bike Launchpad Spec Card + Build Telemetry */}
+          {/* Active Bike Launchpad Spec Card + Visual Preview + Build Telemetry */}
           <div className="space-y-3 rounded-[2px] border border-cream/15 bg-[#0A0908] p-3.5">
+            <div className="overflow-hidden rounded-[2px] border border-cream/10 bg-[#0D0C0A]">
+              <MopedPreviewSvg
+                idPrefix="runner-lobby"
+                make={bike.make}
+                colorHex={bike.colorHex}
+                accentHex={bike.accentHex}
+                exhaustVisual={exhaustPart?.visualTag ?? "stock"}
+                cylinderVisual={cylPart?.visualTag ?? "stock"}
+                airFilterVisual={getPartById(bike.parts["air-filter"])?.visualTag ?? "stock"}
+                label={`${bike.nickname} on Street Runner starting line`}
+                className="h-32 w-full sm:h-36"
+              />
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span

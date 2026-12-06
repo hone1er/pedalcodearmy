@@ -33,6 +33,7 @@ import { getPartById } from "@/lib/simulator/economy/catalog";
 import { getRouteById } from "@/lib/simulator/ride/routes";
 import { getActiveBike, useSimStore } from "@/lib/simulator/store/sim-store";
 import { MopedPreviewSvg } from "./shared/bike-frame-svg";
+import { CareerModal } from "./career/career-modal";
 import { GarageView } from "./garage/garage-view";
 import {
   ROUTE_MEDAL_ORDER,
@@ -446,6 +447,7 @@ export function SimulatorRoot() {
 
   const [showTitleScreen, setShowTitleScreen] = useState(true);
   const [pauseOpen, setPauseOpen] = useState(false);
+  const [careerOpen, setCareerOpen] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [bikeMenuOpen, setBikeMenuOpen] = useState(false);
   const [shopSlotFilter, setShopSlotFilter] = useState<PartSlot | null>(null);
@@ -929,6 +931,20 @@ export function SimulatorRoot() {
           >
             {save.rep} REP
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              playUiSfx("tab-click");
+              triggerHaptic("tap");
+              setCareerOpen(true);
+            }}
+            aria-label="Open Trophy Room and Fleet Wall"
+            title="Trophy Room & Fleet Wall"
+            className="flex h-8 items-center gap-1 rounded-[2px] border border-amber/40 bg-[#0A0908] px-2 font-mono text-[10px] font-bold uppercase text-amber transition-colors hover:border-amber hover:bg-amber hover:text-[#0D0C0A]"
+          >
+            <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Career</span>
+          </button>
         </div>
       </header>
 
@@ -1178,6 +1194,9 @@ export function SimulatorRoot() {
           </div>
         </div>
       )}
+
+      {/* Mechanic Career Trophy Room & Fleet Wall Modal */}
+      <CareerModal open={careerOpen} onClose={() => setCareerOpen(false)} />
 
       {/* Post-Ride Summary Modal */}
       {lastRideSummary && (
