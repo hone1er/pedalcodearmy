@@ -1,16 +1,21 @@
 import { type Metadata } from "next";
-import { GameContainer } from "@/components/game/game-container";
+import { SimulatorRoot } from "@/components/simulator/simulator-root";
 
 export const metadata: Metadata = {
-  title: "East Bay Runner - City Moped Game",
+  title: "Ran When Parked - Moped Simulator & Street Runner",
   description:
-    "Endless runner moped game. Dodge traffic, collect parts, hit real moped shops. Ride through the East Bay!",
+    "Diagnose real 2-stroke moped symptoms, tune carbs & wrench in the garage, shakedown on East Bay routes, and dodge Oakland traffic in endless Street Runner mode.",
   openGraph: {
-    title: "East Bay Runner - Moped City Game",
-    description: "Dodge traffic, collect parts, hit the shops. How far can you ride?",
+    title: "Ran When Parked | Pedal Code Army",
+    description:
+      "Wrench on finicky 2-strokes, dial in your jetting on East Bay tuning rides, then take your build into endless Oakland Street Runner mode.",
   },
 };
 
 export default function GamePage() {
-  return <GameContainer />;
+  return (
+    <main id="main-content" className="h-full w-full">
+      <SimulatorRoot />
+    </main>
+  );
 }

@@ -6,8 +6,7 @@ import {
 } from "next/font/google";
 import { type Metadata } from "next";
 import { Providers } from "@/components/providers";
-import { SiteHeader } from "@/components/site-header";
-import { SiteFooter } from "@/components/site-footer";
+import { SiteShell } from "@/components/site-shell";
 
 const barlowCondensed = Barlow_Condensed({
   subsets: ["latin"],
@@ -63,11 +62,7 @@ export default function RootLayout({
     >
       <body className="bg-paper font-sans text-ink">
         <Providers>
-          <div className="flex min-h-screen flex-col bg-paper text-ink">
-            <SiteHeader />
-            <div className="flex-1">{children}</div>
-            <SiteFooter />
-          </div>
+          <SiteShell>{children}</SiteShell>
         </Providers>
       </body>
     </html>

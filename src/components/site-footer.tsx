@@ -6,8 +6,8 @@ const DIRECTORY_LINKS = [
   { href: "/shop", label: "Speed Shop" },
   { href: "/shop/side-covers", label: "Custom Side Covers" },
   { href: "/members", label: "The Dudes" },
-  { href: "/build-calculator", label: "Build Calculator" },
-  { href: "/game", label: "City Runner" },
+  { href: "/game", label: "Arcade · Ran When Parked" },
+  { href: "/privacy", label: "Privacy Policy" },
 ];
 
 export function SiteFooter() {

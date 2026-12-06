@@ -35,25 +35,25 @@ const GARAGE_LINKS = [
     tag: "3D Printed",
     title: "Speed Shop",
     description:
-      "Replacement parts for vintage mopeds manufacturers forgot about—Hobbit spacers, tensioners, brackets, and custom covers.",
+      "Replacement parts for vintage mopeds manufacturers forgot about—with live inventory and interactive 3D part previews.",
     cta: "Browse Parts",
   },
   {
-    href: "/build-calculator",
+    href: "/members",
     icon: Sliders,
-    tag: "Parts Planner",
-    title: "Build Calculator",
+    tag: "The Crew",
+    title: "The Dudes",
     description:
-      "Pick your frame and performance tier to map out kits, pipes, carbs, and estimated build costs before you wrench.",
-    cta: "Plan a Build",
+      "Meet the East Bay riders, wrenches, and international chapter members keeping two-stroke culture alive.",
+    cta: "Meet the Crew",
   },
   {
     href: "/game",
     icon: Gamepad2,
-    tag: "Arcade",
-    title: "East Bay Runner",
+    tag: "Simulator & Arcade",
+    title: "Ran When Parked",
     description:
-      "Dodge traffic, hit wheelies, and rack up points riding your moped through the streets of the East Bay.",
+      "Diagnose real 2-stroke symptoms, tune carbs on East Bay shakedown rides, and dodge Oakland traffic in Street Runner mode.",
     cta: "Play Now",
   },
 ] as const;

@@ -11,14 +11,13 @@ const NAV_ITEMS = [
   { href: "/stable", label: "The Stable" },
   { href: "/shop", label: "Shop" },
   { href: "/members", label: "The Dudes" },
-  { href: "/build-calculator", label: "Build Calc" },
-  { href: "/game", label: "City Runner" },
+  { href: "/game", label: "Arcade" },
 ] as const;
 
 export function SiteHeader() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { itemCount, setIsOpen: setCartOpen, isLoading } = useCart();
+  const { totalItems, openCart, isLoading } = useCart();
 
   useEffect(() => {
     setMobileOpen(false);
@@ -81,9 +80,7 @@ export function SiteHeader() {
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={`relative flex h-full items-center px-3 font-mono text-xs uppercase tracking-[0.12em] transition-colors duration-150 ${
-                    active
-                      ? "text-amber"
-                      : "text-cream/80 hover:text-cream"
+                    active ? "text-amber" : "text-cream/80 hover:text-cream"
                   }`}
                 >
                   {item.label}
@@ -100,8 +97,8 @@ export function SiteHeader() {
 
           <button
             type="button"
-            onClick={() => setCartOpen(true)}
-            aria-label={`Open shopping cart (${itemCount} items)`}
+            onClick={openCart}
+            aria-label={`Open shopping cart (${totalItems} items)`}
             className="inline-flex h-9 items-center gap-2 rounded-[2px] border border-cream/25 bg-graphite px-3 font-mono text-xs font-bold uppercase tracking-[0.1em] text-cream transition-colors duration-150 hover:border-amber hover:bg-amber hover:text-ink"
           >
             {isLoading ? (
@@ -112,12 +109,12 @@ export function SiteHeader() {
             <span>Cart</span>
             <span
               className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-[2px] px-1 py-0.5 text-[10px] font-bold leading-none ${
-                itemCount > 0
+                totalItems > 0
                   ? "bg-amber text-ink"
                   : "bg-cream/15 text-cream/80"
               }`}
             >
-              {itemCount}
+              {totalItems}
             </span>
           </button>
         </div>
@@ -126,8 +123,8 @@ export function SiteHeader() {
         <div className="flex items-center gap-2 md:hidden">
           <button
             type="button"
-            onClick={() => setCartOpen(true)}
-            aria-label={`Open shopping cart (${itemCount} items)`}
+            onClick={openCart}
+            aria-label={`Open shopping cart (${totalItems} items)`}
             className="relative inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-[2px] border border-cream/25 bg-graphite px-3 font-mono text-xs font-bold text-cream transition-colors duration-150 hover:border-amber hover:text-amber"
           >
             {isLoading ? (
@@ -137,12 +134,12 @@ export function SiteHeader() {
             )}
             <span
               className={`inline-flex min-w-[1.15rem] items-center justify-center rounded-[2px] px-1 py-0.5 text-[10px] font-bold leading-none ${
-                itemCount > 0
+                totalItems > 0
                   ? "bg-amber text-ink"
                   : "bg-cream/15 text-cream/80"
               }`}
             >
-              {itemCount}
+              {totalItems}
             </span>
           </button>
 
