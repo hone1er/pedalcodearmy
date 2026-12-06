@@ -4,7 +4,6 @@ import { Instagram, Phone, Youtube } from "lucide-react";
 const DIRECTORY_LINKS = [
   { href: "/stable", label: "The Stable" },
   { href: "/shop", label: "Speed Shop" },
-  { href: "/shop/side-covers", label: "Custom Side Covers" },
   { href: "/members", label: "The Dudes" },
   { href: "/game", label: "Arcade · Ran When Parked" },
   { href: "/privacy", label: "Privacy Policy" },

@@ -32,7 +32,6 @@ import {
   type StorefrontProduct,
   type StorefrontVariant,
 } from "@/lib/shopify";
-import Link from "next/link";
 import Image from "next/image";
 
 const CONTACT_EMAIL = "pedalcodearmy@gmail.com";
@@ -289,11 +288,11 @@ interface ShopPart {
   price: string;
   priceLabel?: string;
   image: string | null;
+  imageFlipX?: boolean;
   media?: CarouselMedia[];
   includes: string[] | null;
   includesTitle?: string;
   availability: string;
-  customizable?: boolean;
   shopifyEnabled?: boolean;
   shopifyVariantId?: string;
   availableForSale?: boolean;
@@ -312,20 +311,33 @@ interface PartVariant {
 
 const PRINTED_PARTS: ShopPart[] = [
   {
-    id: "side-covers",
-    name: "Puch Magnum Side Covers",
+    id: "puch-magnum-side-cover-left",
+    name: "Puch Magnum Side Cover (Left)",
     description:
-      "3D printed side covers - plain or with your own custom embossed text. Preview your design before ordering.",
-    price: "$50-$60",
-    priceLabel: "per side",
+      "3D printed left-side replacement cover for Puch Magnum mopeds. Direct fit in durable PETG.",
+    price: "$50",
     image: "/images/products/SideCoverRight.png",
+    imageFlipX: true,
     includes: [
-      "3D printed Puch Magnum side cover",
-      "Plain: $50 | Custom text: $60 per side",
+      "1x 3D printed Puch Magnum left side cover",
       "Durable PETG material",
+      "Direct fit for Puch Magnum models",
     ],
     availability: "Coming Soon",
-    customizable: true,
+  },
+  {
+    id: "puch-magnum-side-cover-right",
+    name: "Puch Magnum Side Cover (Right)",
+    description:
+      "3D printed right-side replacement cover for Puch Magnum mopeds. Direct fit in durable PETG.",
+    price: "$50",
+    image: "/images/products/SideCoverRight.png",
+    includes: [
+      "1x 3D printed Puch Magnum right side cover",
+      "Durable PETG material",
+      "Direct fit for Puch Magnum models",
+    ],
+    availability: "Coming Soon",
   },
   {
     id: "fork-spacers",
@@ -605,13 +617,23 @@ function matchHardcodedPartId(product: StorefrontProduct): string | null {
   const combined = `${handle} ${title}`;
 
   if (
-    handle === "side-covers" ||
-    handle === "puch-magnum-side-covers" ||
+    handle === "puch-magnum-side-cover-left" ||
     (combined.includes("magnum") &&
       combined.includes("side") &&
-      combined.includes("cover"))
+      combined.includes("cover") &&
+      combined.includes("left"))
   ) {
-    return "side-covers";
+    return "puch-magnum-side-cover-left";
+  }
+
+  if (
+    handle === "puch-magnum-side-cover-right" ||
+    (combined.includes("magnum") &&
+      combined.includes("side") &&
+      combined.includes("cover") &&
+      combined.includes("right"))
+  ) {
+    return "puch-magnum-side-cover-right";
   }
 
   if (
@@ -664,7 +686,11 @@ function mergeCatalog(shopifyProducts: StorefrontProduct[]): ShopPart[] {
       mergedMedia = [...baseMedia, ...newModels];
     }
 
-    if (part.id === "ram-airbox") {
+    if (
+      part.id === "ram-airbox" ||
+      part.id === "puch-magnum-side-cover-left" ||
+      part.id === "puch-magnum-side-cover-right"
+    ) {
       const primaryVariant =
         matched.variants.find((v) => v.availableForSale) ?? matched.variants[0];
       if (primaryVariant) {
@@ -832,7 +858,7 @@ function ProductCard({ part, isPriorityCard }: { part: ShopPart; isPriorityCard:
             fill
             sizes={CARD_IMAGE_SIZES}
             priority={isPriorityCard}
-            className="object-cover"
+            className={`object-cover ${part.imageFlipX ? "-scale-x-100" : ""}`}
           />
         </div>
       ) : (
@@ -905,16 +931,7 @@ function ProductCard({ part, isPriorityCard }: { part: ShopPart; isPriorityCard:
               {availability}
             </RetroBadge>
           </div>
-          {part.customizable ? (
-            <>
-              <Link href="/shop/side-covers" className="btn-amber w-full py-3">
-                Customize Yours
-              </Link>
-              <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                Preview your custom text before ordering
-              </p>
-            </>
-          ) : part.shopifyEnabled ? (
+          {part.shopifyEnabled ? (
             <>
               <ShopifyBuyButton
                 productId={part.id}
