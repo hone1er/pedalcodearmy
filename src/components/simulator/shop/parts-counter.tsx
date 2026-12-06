@@ -36,6 +36,10 @@ import {
   SERVICEABLE_SLOTS,
 } from "@/lib/simulator/economy/catalog";
 import { getActiveBike, useSimStore } from "@/lib/simulator/store/sim-store";
+import {
+  InstrumentIllustration,
+  PartIllustration,
+} from "./part-illustration";
 
 type ShopCategory =
   | "all"
@@ -463,6 +467,7 @@ export function PartsCounter({
                   }`}
                 >
                   <div>
+                    <InstrumentIllustration id={spec.id} name={spec.name} />
                     <div className="flex items-start justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-cyan-500/50 bg-cyan-950/40 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-cyan-200">
                         <Icon className="h-3 w-3" aria-hidden="true" />
@@ -588,6 +593,7 @@ export function PartsCounter({
                     }`}
                   >
                     <div>
+                      <PartIllustration part={part} />
                       {/* Top badges */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex flex-wrap gap-1">

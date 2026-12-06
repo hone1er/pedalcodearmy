@@ -145,7 +145,7 @@ export const BADGES = {
 export type BadgeId = keyof typeof BADGES;
 
 /** Hardware the Craigslist seller already bolted on. */
-const LISTING_HARDWARE: Record<string, Partial<OwnedBike["parts"]>> = {
+export const LISTING_HARDWARE: Record<string, Partial<OwnedBike["parts"]>> = {
   "cl-derbi-variant": { exhaust: "pipe-tecno-boss" },
   "cl-puch-magnum": {
     cylinder: "cyl-airsal-65",

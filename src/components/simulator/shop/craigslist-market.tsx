@@ -3,8 +3,15 @@
 import { CheckCircle2, Lock, MapPin, Tag, Wrench } from "lucide-react";
 import { playUiSfx, triggerHaptic } from "@/lib/simulator/audio/ui-sfx";
 import type { SimBikeMake } from "@/lib/simulator/contract";
-import { CRAIGSLIST_LISTINGS } from "@/lib/simulator/economy/catalog";
-import { useSimStore } from "@/lib/simulator/store/sim-store";
+import {
+  CRAIGSLIST_LISTINGS,
+  getPartById,
+} from "@/lib/simulator/economy/catalog";
+import {
+  LISTING_HARDWARE,
+  useSimStore,
+} from "@/lib/simulator/store/sim-store";
+import { MopedPreviewSvg } from "../shared/bike-frame-svg";
 
 const MAKE_SPECS: Record<
   SimBikeMake,
@@ -90,6 +97,17 @@ export function CraigslistMarket() {
           const location =
             BAY_NEIGHBORHOODS[idx % BAY_NEIGHBORHOODS.length] ?? "east bay";
           const spec = MAKE_SPECS[listing.make];
+          const hw = LISTING_HARDWARE[listing.id] ?? {};
+          const exhaustVisual =
+            (hw.exhaust ? getPartById(hw.exhaust)?.visualTag : undefined) ??
+            "stock";
+          const cylinderVisual =
+            (hw.cylinder ? getPartById(hw.cylinder)?.visualTag : undefined) ??
+            "stock";
+          const airFilterVisual =
+            (hw["air-filter"]
+              ? getPartById(hw["air-filter"])?.visualTag
+              : undefined) ?? "stock";
 
           return (
             <article
@@ -113,6 +131,33 @@ export function CraigslistMarket() {
                   <span className="rounded-[2px] border border-cream/15 bg-[#0A0908] px-2 py-0.5 text-[10px] font-bold uppercase text-cream/85">
                     {spec.label}
                   </span>
+                </div>
+
+                {/* Bike Visual Preview */}
+                <div className="relative mt-3 overflow-hidden rounded-[2px] border border-cream/15 bg-[#0A0908]">
+                  <MopedPreviewSvg
+                    idPrefix={`cl-${listing.id}`}
+                    make={listing.make}
+                    colorHex={listing.colorHex}
+                    accentHex={listing.accentHex}
+                    exhaustVisual={exhaustVisual}
+                    cylinderVisual={cylinderVisual}
+                    airFilterVisual={airFilterVisual}
+                    label={`${listing.title} side profile preview`}
+                    className="h-40 w-full sm:h-44"
+                  />
+                  <div className="pointer-events-none absolute bottom-2 left-2 flex flex-wrap gap-1">
+                    {cylinderVisual !== "stock" && (
+                      <span className="rounded-[2px] border border-amber/60 bg-[#0A0908]/90 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-amber">
+                        Kitted Top End
+                      </span>
+                    )}
+                    {exhaustVisual !== "stock" && (
+                      <span className="rounded-[2px] border border-cyan-400/60 bg-[#0A0908]/90 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-cyan-300">
+                        Aftermarket Pipe
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Title + Price + Paint Swatch */}
