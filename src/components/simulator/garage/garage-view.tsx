@@ -16,6 +16,7 @@ import {
   MapPin,
   Minus,
   Package,
+  Paintbrush,
   Play,
   Plus,
   Power,
@@ -54,8 +55,24 @@ import {
   simStore,
   useSimStore,
 } from "@/lib/simulator/store/sim-store";
+import { DynoBench } from "./dyno-bench";
 import { MopedWorkbench } from "./moped-workbench";
 import { PlugViewer } from "./plug-viewer";
+
+const PAINT_LIVERIES: Array<{
+  name: string;
+  colorHex: string;
+  accentHex: string;
+}> = [
+  { name: "East Bay Gold", colorHex: "#EAB308", accentHex: "#18181B" },
+  { name: "Puch Racing Red", colorHex: "#DC2626", accentHex: "#F5F5F4" },
+  { name: "Stealth Cafe", colorHex: "#18181B", accentHex: "#E09F1F" },
+  { name: "Caldecott Cobalt", colorHex: "#2563EB", accentHex: "#E5E7EB" },
+  { name: "Temescal Mint", colorHex: "#10B981", accentHex: "#FAFAF9" },
+  { name: "Safety Cone", colorHex: "#EA580C", accentHex: "#18181B" },
+  { name: "Oxblood Vintage", colorHex: "#991B1B", accentHex: "#F5F5F4" },
+  { name: "Alameda Cream", colorHex: "#E7E5E4", accentHex: "#DC2626" },
+];
 
 const HOTSPOT_LABELS: Record<HotspotId, string> = {
   "spark-plug": "Spark Plug",
@@ -87,7 +104,7 @@ const HARDWARE_SLOT_SET = new Set<PartSlot>(HARDWARE_SLOTS.map((s) => s.slot));
 
 const NEEDLE_CLIPS: Array<1 | 2 | 3 | 4 | 5> = [1, 2, 3, 4, 5];
 
-type InspectorTab = "tune" | "parts" | "log";
+type InspectorTab = "tune" | "parts" | "dyno" | "log";
 
 function severityStyles(severity: ToolReading["severity"]): string {
   if (severity === "danger") {
@@ -125,6 +142,7 @@ export function GarageView({ onShopForSlot }: GarageViewProps) {
     addPremixOil,
     cleanAirFilter,
     cleanCarburetor,
+    customizeBike,
     startStandTest,
     stopStandTest,
     setStandInput,
@@ -143,6 +161,12 @@ export function GarageView({ onShopForSlot }: GarageViewProps) {
   const [journalScope, setJournalScope] = useState<"bike" | "fleet">("bike");
   const [workOrderDismissed, setWorkOrderDismissed] = useState(false);
   const [blippingStand, setBlippingStand] = useState(false);
+  const [paintBoothOpen, setPaintBoothOpen] = useState(false);
+  const [nicknameDraft, setNicknameDraft] = useState(bike.nickname);
+
+  useEffect(() => {
+    setNicknameDraft(bike.nickname);
+  }, [bike.id, bike.nickname]);
   const [muted, setMuted] = useState(() => loadSimMutedPreference());
   const synthRef = useRef<PulseSynth | null>(null);
 
@@ -1051,31 +1075,137 @@ export function GarageView({ onShopForSlot }: GarageViewProps) {
           </section>
         </div>
 
-        {/* RIGHT BAY (5 cols): Live Build Telemetry + Primary Roll Out CTA + 3-Tab Console Inspector */}
+        {/* RIGHT BAY (5 cols): Live Build Telemetry + Paint Booth + 4-Tab Console Inspector */}
         <div className="space-y-3.5 xl:col-span-5">
-          {/* Live Build Telemetry + Roll Out CTA */}
+          {/* Live Build Telemetry + Paint Booth + Roll Out CTA */}
           <section
             aria-label="Build telemetry and launch"
             className="rounded-[2px] border border-cream/15 bg-[#141210] p-3.5"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
                 <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted-dark">
                   Build Telemetry
                 </p>
-                <h2 className="font-display text-2xl font-extrabold uppercase leading-tight tracking-wide text-cream">
+                <h2 className="truncate font-display text-2xl font-extrabold uppercase leading-tight tracking-wide text-cream">
                   {bike.nickname}
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => setPhase("MAP")}
-                className="inline-flex items-center gap-2 rounded-[2px] border-2 border-amber bg-amber px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#0D0C0A] transition-colors hover:bg-amber-bright"
-              >
-                <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                Roll Out
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playUiSfx("tab-click");
+                    setPaintBoothOpen((v) => !v);
+                  }}
+                  aria-expanded={paintBoothOpen}
+                  title="Customize paint & nickname"
+                  className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                    paintBoothOpen
+                      ? "border-cyan-400 bg-cyan-950/50 text-cyan-200"
+                      : "border-cream/20 bg-[#0A0908] text-cream/85 hover:border-amber hover:text-amber"
+                  }`}
+                >
+                  <Paintbrush className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Paint</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPhase("MAP")}
+                  className="inline-flex items-center gap-2 rounded-[2px] border-2 border-amber bg-amber px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#0D0C0A] transition-colors hover:bg-amber-bright"
+                >
+                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                  Roll Out
+                </button>
+              </div>
             </div>
+
+            {/* Inline Bay Spray Booth & Nameplate */}
+            {paintBoothOpen && (
+              <div className="mt-3 space-y-2.5 rounded-[2px] border border-cyan-500/40 bg-[#0A0908] p-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-300">
+                    Bay Spray Booth &amp; Nameplate
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPaintBoothOpen(false)}
+                    aria-label="Close paint booth"
+                    className="text-ink-muted-dark hover:text-cream"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    customizeBike({ nickname: nicknameDraft });
+                    playUiSfx("tab-click");
+                    triggerHaptic("tap");
+                  }}
+                  className="flex gap-1.5"
+                >
+                  <input
+                    type="text"
+                    maxLength={32}
+                    value={nicknameDraft}
+                    onChange={(e) => setNicknameDraft(e.target.value)}
+                    aria-label="Moped nickname"
+                    placeholder="Bike nickname…"
+                    className="min-w-0 flex-1 rounded-[2px] border border-cream/20 bg-[#141210] px-2.5 py-1.5 font-mono text-xs text-cream focus:border-amber focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-[2px] border border-amber bg-amber px-3 py-1.5 font-mono text-[10px] font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright"
+                  >
+                    Rename
+                  </button>
+                </form>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {PAINT_LIVERIES.map((livery) => {
+                    const selected =
+                      bike.colorHex.toLowerCase() ===
+                        livery.colorHex.toLowerCase() &&
+                      bike.accentHex.toLowerCase() ===
+                        livery.accentHex.toLowerCase();
+                    return (
+                      <button
+                        key={livery.name}
+                        type="button"
+                        onClick={() => {
+                          customizeBike({
+                            colorHex: livery.colorHex,
+                            accentHex: livery.accentHex,
+                          });
+                          ensureSynth().playGarage("carb-spray");
+                          triggerHaptic("tap");
+                        }}
+                        title={livery.name}
+                        className={`flex items-center gap-1.5 rounded-[2px] border px-1.5 py-1.5 text-left transition-colors ${
+                          selected
+                            ? "border-amber bg-amber/15"
+                            : "border-cream/15 bg-[#141210] hover:border-cream/40"
+                        }`}
+                      >
+                        <span className="flex h-4 w-4 shrink-0 flex-col overflow-hidden rounded-[1px] border border-cream/40">
+                          <span
+                            className="h-2/3 w-full"
+                            style={{ backgroundColor: livery.colorHex }}
+                          />
+                          <span
+                            className="h-1/3 w-full"
+                            style={{ backgroundColor: livery.accentHex }}
+                          />
+                        </span>
+                        <span className="truncate font-mono text-[9px] font-bold uppercase text-cream/85">
+                          {livery.name.split(" ")[0]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-2">
               {statMeters.map((m) => (
@@ -1105,7 +1235,7 @@ export function GarageView({ onShopForSlot }: GarageViewProps) {
             </div>
           </section>
 
-          {/* 3-Tab Console Inspector: TUNE | PARTS | LOG & BADGES */}
+          {/* 4-Tab Console Inspector: TUNE | PARTS | DYNO | LOG */}
           <section
             aria-label="Garage console inspector"
             className="overflow-hidden rounded-[2px] border border-cream/15 bg-[#141210]"
@@ -1114,7 +1244,7 @@ export function GarageView({ onShopForSlot }: GarageViewProps) {
             <div
               role="tablist"
               aria-label="Garage inspector tabs"
-              className="grid grid-cols-3 border-b border-cream/15 bg-[#100E0C]"
+              className="grid grid-cols-4 border-b border-cream/15 bg-[#100E0C]"
             >
               {(
                 [
@@ -1124,6 +1254,7 @@ export function GarageView({ onShopForSlot }: GarageViewProps) {
                     label: `Parts${hardwareSparesCount > 0 ? ` (${hardwareSparesCount})` : ""}`,
                     icon: Package,
                   },
+                  { id: "dyno", label: "Dyno", icon: Gauge },
                   {
                     id: "log",
                     label: `Log (${visibleJournal.length})`,
@@ -1144,7 +1275,7 @@ export function GarageView({ onShopForSlot }: GarageViewProps) {
                       triggerHaptic("tap");
                       setInspectorTab(tab.id);
                     }}
-                    className={`flex items-center justify-center gap-1.5 border-b-2 px-2 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                    className={`flex items-center justify-center gap-1 border-b-2 px-1.5 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors sm:text-[11px] ${
                       active
                         ? "border-b-amber bg-[#1A1713] text-amber"
                         : "border-b-transparent text-ink-muted-dark hover:bg-[#161411] hover:text-cream"
@@ -1515,6 +1646,14 @@ export function GarageView({ onShopForSlot }: GarageViewProps) {
                     })}
                   </div>
                 </div>
+              )}
+
+              {inspectorTab === "dyno" && (
+                <DynoBench
+                  bike={bike}
+                  ensureSynth={ensureSynth}
+                  onStopStandTest={stopStandTest}
+                />
               )}
 
               {inspectorTab === "log" && (

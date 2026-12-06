@@ -1025,6 +1025,25 @@ class SimStoreImpl {
     this.patchUi({ lastToolReading: null, plugViewerColor: null, lastActionNotice: null });
   };
 
+  customizeBike = (patch: { nickname?: string; colorHex?: string; accentHex?: string }): void => {
+    this.ensureInit();
+    const active = getActiveBike(this.ui.save);
+    const next = structuredClone(active);
+    if (typeof patch.nickname === "string") {
+      const trimmed = patch.nickname.trim().slice(0, 32);
+      if (trimmed.length > 0) next.nickname = trimmed;
+    }
+    if (typeof patch.colorHex === "string" && /^#[0-9a-fA-F]{6}$/.test(patch.colorHex)) {
+      next.colorHex = patch.colorHex;
+    }
+    if (typeof patch.accentHex === "string" && /^#[0-9a-fA-F]{6}$/.test(patch.accentHex)) {
+      next.accentHex = patch.accentHex;
+    }
+    this.replaceBike(next);
+    this.notice(`Updated ${next.nickname} in the paint booth.`, "gold");
+    this.commit({ persist: true });
+  };
+
   buyPart = (partId: string): boolean => {
     this.ensureInit();
     const part = getPartById(partId);
@@ -1436,6 +1455,7 @@ class SimStoreImpl {
     cleanAirFilter: this.cleanAirFilter,
     cleanCarburetor: this.cleanCarburetor,
     clearFaultlessTestCheck: this.clearFaultlessTestCheck,
+    customizeBike: this.customizeBike,
     startStandTest: this.startStandTest,
     stopStandTest: this.stopStandTest,
     setStandInput: this.setStandInput,

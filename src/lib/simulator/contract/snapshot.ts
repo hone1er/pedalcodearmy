@@ -177,6 +177,10 @@ export interface SimStoreActions {
   cleanAirFilter: (this: void) => void;
   cleanCarburetor: (this: void) => void;
   clearFaultlessTestCheck: (this: void) => void;
+  customizeBike: (
+    this: void,
+    patch: { nickname?: string; colorHex?: string; accentHex?: string },
+  ) => void;
 
   // Garage stand test ("Fire it up" on the workbench)
   startStandTest: (this: void) => void;

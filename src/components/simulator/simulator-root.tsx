@@ -29,8 +29,10 @@ import {
   triggerHaptic,
 } from "@/lib/simulator/audio/ui-sfx";
 import type { PartSlot, RideSummary, SimPhase } from "@/lib/simulator/contract";
+import { getPartById } from "@/lib/simulator/economy/catalog";
 import { getRouteById } from "@/lib/simulator/ride/routes";
 import { getActiveBike, useSimStore } from "@/lib/simulator/store/sim-store";
+import { MopedPreviewSvg } from "./shared/bike-frame-svg";
 import { GarageView } from "./garage/garage-view";
 import {
   ROUTE_MEDAL_ORDER,
@@ -620,10 +622,25 @@ export function SimulatorRoot() {
             RAN WHEN PARKED
           </h1>
 
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-ink-muted-dark sm:text-base">
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-muted-dark sm:text-base">
             Diagnose real 2-stroke symptoms, wrench on finicky vintage mopeds,
             shakedown across the East Bay, and dodge Oakland traffic.
           </p>
+
+          {/* Active Moped Live Showcase */}
+          <div className="mt-5 w-full max-w-md overflow-hidden rounded-[2px] border border-amber/35 bg-[#0A0908] shadow-[0_14px_34px_rgba(0,0,0,0.65)]">
+            <MopedPreviewSvg
+              idPrefix="title-bike"
+              make={bike.make}
+              colorHex={bike.colorHex}
+              accentHex={bike.accentHex}
+              exhaustVisual={getPartById(bike.parts.exhaust)?.visualTag ?? "stock"}
+              cylinderVisual={getPartById(bike.parts.cylinder)?.visualTag ?? "stock"}
+              airFilterVisual={getPartById(bike.parts["air-filter"])?.visualTag ?? "stock"}
+              label={`${bike.nickname} title showcase`}
+              className="h-36 w-full sm:h-44"
+            />
+          </div>
 
           {/* Active Save Slot Readout */}
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3 rounded-[2px] border border-cream/15 bg-[#161411] px-4 py-2.5 font-mono text-xs">
