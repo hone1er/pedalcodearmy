@@ -177,6 +177,10 @@ export interface SimStoreActions {
   cleanAirFilter: (this: void) => void;
   cleanCarburetor: (this: void) => void;
   clearFaultlessTestCheck: (this: void) => void;
+  customizeBike: (
+    this: void,
+    patch: { nickname?: string; colorHex?: string; accentHex?: string },
+  ) => void;
 
   // Garage stand test ("Fire it up" on the workbench)
   startStandTest: (this: void) => void;
@@ -184,10 +188,28 @@ export interface SimStoreActions {
   setStandInput: (this: void, partial: Partial<StandTestInput>) => void;
   kickStandTest: (this: void) => void;
 
-  // Economy
+  // Economy & Customer Contracts
   buyPart: (this: void, partId: string) => boolean;
   buyUpgrade: (this: void, upgradeId: UpgradeId) => boolean;
   buyCraigslistBike: (this: void, listingId: string) => boolean;
+  acceptCustomerJob: (this: void, jobId: string) => boolean;
+  deliverCustomerJob: (this: void) => { passed: boolean; feedback: string };
+  abandonCustomerJob: (this: void) => void;
+  recordDynoPeakHp: (this: void, peakHp: number) => void;
+  claimDailyChallenge: (this: void) => boolean;
+  recordDragResult: (
+    this: void,
+    result: {
+      rivalId: string;
+      rivalName: string;
+      won: boolean;
+      cashDelta: number;
+      repEarned: number;
+      playerTrapMph: number;
+      playerEtSec: number | null;
+      notes: string[];
+    },
+  ) => void;
 
   // Ride & Runner lifecycle
   startRide: (this: void, routeId: RouteId) => void;

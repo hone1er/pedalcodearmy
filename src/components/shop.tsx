@@ -17,7 +17,6 @@ import {
   Instagram,
   Package,
   Bell,
-  Star,
   Check,
   RefreshCw,
 } from "lucide-react";
@@ -33,7 +32,6 @@ import {
   type StorefrontProduct,
   type StorefrontVariant,
 } from "@/lib/shopify";
-import Link from "next/link";
 import Image from "next/image";
 
 const CONTACT_EMAIL = "pedalcodearmy@gmail.com";
@@ -79,39 +77,17 @@ function TikTokIcon({ className }: { className?: string }) {
 
 function PlaceholderImage({ label }: { label: string }) {
   return (
-    <div className="relative flex aspect-square w-full items-center justify-center bg-gradient-to-br from-amber-100 to-orange-100">
-      <div className="absolute inset-0 opacity-10" aria-hidden="true">
-        <div
-          className="h-full w-full"
-          style={{
-            backgroundImage: `repeating-linear-gradient(
-            45deg,
-            transparent,
-            transparent 10px,
-            rgba(0,0,0,0.1) 10px,
-            rgba(0,0,0,0.1) 20px
-          )`,
-          }}
-        />
-      </div>
-      <div className="text-center text-orange-900">
-        <Package className="mx-auto mb-2 h-12 w-12" aria-hidden="true" />
-        <p className="text-sm font-bold">{label}</p>
+    <div className="relative flex aspect-square w-full items-center justify-center bg-putty">
+      <div className="text-center text-ink-muted">
+        <Package className="mx-auto mb-2 h-10 w-10 text-ink/40" aria-hidden="true" />
+        <p className="font-mono text-xs font-bold uppercase tracking-wider">{label}</p>
       </div>
     </div>
   );
 }
 
 function RetroStripe() {
-  return (
-    <div className="my-8 flex items-center justify-center gap-1" aria-hidden="true">
-      <div className="h-2 w-16 bg-orange-500" />
-      <div className="h-2 w-8 bg-black" />
-      <div className="h-2 w-16 bg-[#FFD700]" />
-      <div className="h-2 w-8 bg-black" />
-      <div className="h-2 w-16 bg-orange-500" />
-    </div>
-  );
+  return <div className="spec-rule my-12" aria-hidden="true" />;
 }
 
 function RetroBadge({
@@ -122,13 +98,13 @@ function RetroBadge({
   color?: "orange" | "gold" | "black";
 }) {
   const colors = {
-    orange: "bg-orange-700 text-white border-black",
-    gold: "bg-[#FFD700] text-black border-black",
-    black: "bg-black text-[#FFD700] border-gray-700",
+    orange: "border-rust bg-rust text-cream",
+    gold: "border-ink bg-amber text-ink",
+    black: "border-ink bg-ink text-cream",
   };
   return (
     <span
-      className={`inline-block rotate-[-3deg] rounded border-2 border-b-4 px-2 py-0.5 text-xs font-black uppercase tracking-wider ${colors[color]}`}
+      className={`inline-block rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] ${colors[color]}`}
     >
       {children}
     </span>
@@ -205,47 +181,44 @@ function WaitlistButton({
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="flex w-full items-center justify-center gap-2 rounded-none border-2 border-black bg-black py-3 text-sm font-black uppercase text-[#FFD700] transition-all hover:bg-gray-900 hover:shadow-[4px_4px_0px_0px_rgba(255,165,0,1)]"
+        className="btn-ink w-full py-3"
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         Get Notified
       </button>
 
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : handleClose())}>
-        <DialogContent className="rounded-none border-4 border-black bg-white shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+        <DialogContent className="rounded-[3px] border-2 border-ink bg-cream text-ink">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black uppercase text-black">
+            <DialogTitle className="font-display text-2xl font-extrabold uppercase tracking-wide text-ink">
               Join the Waitlist
             </DialogTitle>
-            <DialogDescription className="text-gray-700">
+            <DialogDescription className="text-ink-muted">
               Get notified when{" "}
-              <span className="font-bold text-black">{productName}</span> is
+              <span className="font-semibold text-ink">{productName}</span> is
               available.
             </DialogDescription>
           </DialogHeader>
 
           {isSuccess ? (
             <div className="py-6 text-center" role="status">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
-                <Check className="h-6 w-6 text-green-700" aria-hidden="true" />
+              <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-[2px] border-2 border-ink bg-amber text-ink">
+                <Check className="h-5 w-5" aria-hidden="true" />
               </div>
-              <h3 className="mb-2 text-lg font-black uppercase text-black">
+              <h3 className="mb-1 font-display text-2xl font-extrabold uppercase text-ink">
                 You&apos;re on the list!
               </h3>
-              <p className="text-sm text-gray-700">
+              <p className="text-sm text-ink-muted">
                 We&apos;ll email you when it&apos;s ready.
               </p>
-              <Button
-                onClick={handleClose}
-                className="mt-4 rounded-none border-2 border-black bg-black text-[#FFD700] hover:bg-gray-900"
-              >
+              <Button onClick={handleClose} variant="outline" className="mt-5">
                 Close
               </Button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label htmlFor={nameId} className="mb-2 block text-sm font-bold text-black">
+                <label htmlFor={nameId} className="spec-label mb-1.5 block text-ink">
                   Name
                 </label>
                 <Input
@@ -257,11 +230,11 @@ function WaitlistButton({
                   onChange={(e) => setName(e.target.value)}
                   required
                   placeholder="Your name"
-                  className="rounded-none border-2 border-black"
+                  className="bg-paper/60"
                 />
               </div>
               <div>
-                <label htmlFor={emailId} className="mb-2 block text-sm font-bold text-black">
+                <label htmlFor={emailId} className="spec-label mb-1.5 block text-ink">
                   Email
                 </label>
                 <Input
@@ -274,13 +247,10 @@ function WaitlistButton({
                   required
                   placeholder="you@example.com"
                   aria-describedby={error ? errorId : undefined}
-                  className="rounded-none border-2 border-black"
+                  className="bg-paper/60"
                 />
               </div>
 
-              {/* Honeypot: hidden from people, tempting to bots. The neutral
-                  name + autoComplete="new-password" keep browser contact
-                  autofill from filling it and flagging real shoppers. */}
               <div className="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true">
                 <label htmlFor={hpCheckId}>Leave this field empty</label>
                 <input
@@ -295,16 +265,12 @@ function WaitlistButton({
               </div>
 
               {error && (
-                <p id={errorId} role="alert" className="text-sm font-bold text-red-700">
+                <p id={errorId} role="alert" className="text-sm font-semibold text-rust">
                   {error}
                 </p>
               )}
 
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full rounded-none border-2 border-black bg-[#FFD700] py-3 font-black uppercase text-black hover:bg-yellow-400 disabled:opacity-50"
-              >
+              <Button type="submit" disabled={isSubmitting} className="w-full py-3">
                 {isSubmitting ? "Joining..." : "Join Waitlist"}
               </Button>
             </form>
@@ -322,12 +288,14 @@ interface ShopPart {
   price: string;
   priceLabel?: string;
   image: string | null;
+  imageFlipX?: boolean;
   media?: CarouselMedia[];
   includes: string[] | null;
   includesTitle?: string;
   availability: string;
-  customizable?: boolean;
   shopifyEnabled?: boolean;
+  /** Always render the Get Notified waitlist button instead of Shopify checkout. */
+  waitlistOnly?: boolean;
   shopifyVariantId?: string;
   availableForSale?: boolean;
   /** Present only when the Shopify product has more than one variant. */
@@ -345,20 +313,34 @@ interface PartVariant {
 
 const PRINTED_PARTS: ShopPart[] = [
   {
-    id: "side-covers",
-    name: "Puch Magnum Side Covers",
+    id: "puch-magnum-side-cover-left",
+    name: "Puch Magnum Side Cover (Left)",
     description:
-      "3D printed side covers - plain or with your own custom embossed text. Preview your design before ordering.",
-    price: "$50-$60",
-    priceLabel: "per side",
+      "3D printed left-side replacement cover for Puch Magnum mopeds. Direct fit in durable PETG.",
+    price: "$50",
     image: "/images/products/SideCoverRight.png",
+    imageFlipX: true,
     includes: [
-      "3D printed Puch Magnum side cover",
-      "Plain: $50 | Custom text: $60 per side",
+      "1x 3D printed Puch Magnum left side cover",
       "Durable PETG material",
+      "Direct fit for Puch Magnum models",
     ],
     availability: "Coming Soon",
-    customizable: true,
+    waitlistOnly: true,
+  },
+  {
+    id: "puch-magnum-side-cover-right",
+    name: "Puch Magnum Side Cover (Right)",
+    description:
+      "3D printed right-side replacement cover for Puch Magnum mopeds. Direct fit in durable PETG.",
+    price: "$50",
+    image: "/images/products/SideCoverRight.png",
+    includes: [
+      "1x 3D printed Puch Magnum right side cover",
+      "Durable PETG material",
+      "Direct fit for Puch Magnum models",
+    ],
+    availability: "Coming Soon",
   },
   {
     id: "fork-spacers",
@@ -638,13 +620,23 @@ function matchHardcodedPartId(product: StorefrontProduct): string | null {
   const combined = `${handle} ${title}`;
 
   if (
-    handle === "side-covers" ||
-    handle === "puch-magnum-side-covers" ||
+    handle === "puch-magnum-side-cover-left" ||
     (combined.includes("magnum") &&
       combined.includes("side") &&
-      combined.includes("cover"))
+      combined.includes("cover") &&
+      combined.includes("left"))
   ) {
-    return "side-covers";
+    return "puch-magnum-side-cover-left";
+  }
+
+  if (
+    handle === "puch-magnum-side-cover-right" ||
+    (combined.includes("magnum") &&
+      combined.includes("side") &&
+      combined.includes("cover") &&
+      combined.includes("right"))
+  ) {
+    return "puch-magnum-side-cover-right";
   }
 
   if (
@@ -697,7 +689,26 @@ function mergeCatalog(shopifyProducts: StorefrontProduct[]): ShopPart[] {
       mergedMedia = [...baseMedia, ...newModels];
     }
 
-    if (part.id === "ram-airbox") {
+    if (part.waitlistOnly) {
+      return {
+        ...part,
+        image: part.image ?? primaryImage,
+        media:
+          mergedMedia && mergedMedia.length > 0
+            ? mergedMedia
+            : shopifyMedia.length > 0
+              ? shopifyMedia
+              : undefined,
+        availability: "Coming Soon",
+        shopifyEnabled: false,
+        anchorId,
+      };
+    }
+
+    if (
+      part.id === "ram-airbox" ||
+      part.id === "puch-magnum-side-cover-right"
+    ) {
       const primaryVariant =
         matched.variants.find((v) => v.availableForSale) ?? matched.variants[0];
       if (primaryVariant) {
@@ -849,7 +860,7 @@ function ProductCard({ part, isPriorityCard }: { part: ShopPart; isPriorityCard:
   return (
     <Card
       id={part.anchorId ?? part.id}
-      className="flex scroll-mt-24 flex-col overflow-hidden rounded-none border-4 border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] transition-all hover:shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]"
+      className="zine-card-interactive flex scroll-mt-24 flex-col overflow-hidden"
     >
       {part.media && part.media.length > 0 ? (
         <ProductImageCarousel
@@ -858,50 +869,54 @@ function ProductCard({ part, isPriorityCard }: { part: ShopPart; isPriorityCard:
           isPriorityCard={isPriorityCard}
         />
       ) : part.image ? (
-        <div className="relative aspect-square w-full">
+        <div className="relative aspect-square w-full bg-putty">
           <Image
             src={part.image}
             alt={part.name}
             fill
             sizes={CARD_IMAGE_SIZES}
             priority={isPriorityCard}
-            className="object-cover"
+            className={`object-cover ${part.imageFlipX ? "-scale-x-100" : ""}`}
           />
         </div>
       ) : (
         <PlaceholderImage label="Product Photo" />
       )}
-      <CardContent className="flex flex-1 flex-col p-4">
-        <h3 className="mb-2 text-lg font-black uppercase text-black">{part.name}</h3>
+      <CardContent className="flex flex-1 flex-col border-t border-ink/20 p-5">
+        <h3 className="mb-2 font-display text-2xl font-extrabold uppercase leading-tight tracking-wide text-ink">
+          {part.name}
+        </h3>
 
         {part.description && (
-          <p className="mb-3 text-sm text-gray-700">{part.description}</p>
+          <p className="mb-4 text-sm leading-relaxed text-ink-muted">
+            {part.description}
+          </p>
         )}
 
         {part.includes && part.includes.length > 0 && (
-          <div className="mb-3 rounded-none border-2 border-dashed border-gray-500 bg-amber-50 p-2">
-            <p className="mb-1 text-xs font-black uppercase text-black">
-              {part.includesTitle ?? "What's in the box:"}
+          <div className="mb-4 rounded-[2px] border border-dashed border-ink/30 bg-paper p-3">
+            <p className="spec-label mb-1.5 text-ink">
+              {part.includesTitle ?? "What's in the box"}
             </p>
-            <ul className="space-y-0.5 text-xs text-gray-800">
+            <ul className="space-y-1 text-xs text-ink-muted">
               {part.includes.map((item, i) => (
-                <li key={i} className="flex items-start gap-1">
-                  <span className="font-bold text-orange-800" aria-hidden="true">
+                <li key={i} className="flex items-start gap-1.5">
+                  <span className="font-mono font-bold text-rust" aria-hidden="true">
                     +
                   </span>
-                  {item}
+                  <span>{item}</span>
                 </li>
               ))}
             </ul>
           </div>
         )}
 
-        <div className="mt-auto border-t-2 border-black pt-3">
+        <div className="mt-auto border-t border-ink/15 pt-4">
           {part.variants && part.variants.length > 1 && (
             <div className="mb-3">
               <label
                 htmlFor={selectId}
-                className="mb-1 block text-xs font-black uppercase text-black"
+                className="spec-label mb-1.5 block text-ink"
               >
                 Option
               </label>
@@ -909,7 +924,7 @@ function ProductCard({ part, isPriorityCard }: { part: ShopPart; isPriorityCard:
                 id={selectId}
                 value={selectedVariant?.id ?? ""}
                 onChange={(e) => setSelectedVariantId(e.target.value)}
-                className="w-full rounded-none border-2 border-black bg-white px-3 py-2 text-sm font-bold text-black focus:outline-none focus:ring-2 focus:ring-black"
+                className="h-10 w-full rounded-[2px] border border-ink/30 bg-paper/60 px-3 text-sm font-medium text-ink focus:border-ink focus:outline-none"
               >
                 {part.variants.map((variant) => (
                   <option key={variant.id} value={variant.id}>
@@ -921,30 +936,20 @@ function ProductCard({ part, isPriorityCard }: { part: ShopPart; isPriorityCard:
             </div>
           )}
 
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-2xl font-black text-black">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="font-mono text-2xl font-bold text-ink">
               {price}
               {part.priceLabel && (
-                <span className="text-sm font-bold text-gray-700"> {part.priceLabel}</span>
+                <span className="ml-1 text-xs font-normal text-ink-muted">
+                  {part.priceLabel}
+                </span>
               )}
             </span>
-            <RetroBadge color={availability === "Sold Out" ? "black" : "orange"}>
+            <RetroBadge color={availability === "In Stock" ? "gold" : "black"}>
               {availability}
             </RetroBadge>
           </div>
-          {part.customizable ? (
-            <>
-              <Link
-                href="/shop/side-covers"
-                className="flex w-full items-center justify-center gap-2 rounded-none border-2 border-black bg-[#FFD700] py-3 text-sm font-black uppercase text-black transition-all hover:bg-yellow-400 hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
-              >
-                Customize Yours
-              </Link>
-              <p className="mt-2 text-center text-xs font-bold uppercase tracking-wide text-gray-700">
-                Preview your custom text before ordering
-              </p>
-            </>
-          ) : part.shopifyEnabled ? (
+          {part.shopifyEnabled && !part.waitlistOnly ? (
             <>
               <ShopifyBuyButton
                 productId={part.id}
@@ -954,14 +959,14 @@ function ProductCard({ part, isPriorityCard }: { part: ShopPart; isPriorityCard:
                 variantId={variantId}
                 availableForSale={availableForSale}
               />
-              <p className="mt-2 text-center text-xs font-bold uppercase tracking-wide text-gray-700">
+              <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-wider text-ink-muted">
                 Secure checkout via Shopify
               </p>
             </>
           ) : (
             <>
               <WaitlistButton productName={part.name} productPrice={part.price} />
-              <p className="mt-2 text-center text-xs font-bold uppercase tracking-wide text-gray-700">
+              <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-wider text-ink-muted">
                 No payment until it&apos;s ready to ship
               </p>
             </>
@@ -974,7 +979,6 @@ function ProductCard({ part, isPriorityCard }: { part: ShopPart; isPriorityCard:
 
 interface ShopProps {
   initialShopifyProducts?: StorefrontProduct[];
-  /** True when the server couldn't load live Shopify products. */
   initialLoadFailed?: boolean;
 }
 
@@ -1001,8 +1005,6 @@ export default function Shop({
     }
   }, []);
 
-  // Only refetch on the client when the server-side load failed; otherwise
-  // the server already delivered live products.
   useEffect(() => {
     if (initialLoadFailed) {
       void loadProducts();
@@ -1020,70 +1022,67 @@ export default function Shop({
   );
 
   return (
-    <>
-      <div className="container mx-auto px-4 py-12">
-        {/* Hero Section */}
-        <div className="mb-8 text-center">
-          <div className="mb-4 flex items-center justify-center gap-3" aria-hidden="true">
-            <Star className="h-8 w-8 text-black" />
-            <Star className="h-6 w-6 text-orange-700" />
-            <Star className="h-8 w-8 text-black" />
-          </div>
-          <h1 className="mb-2 text-5xl font-black uppercase tracking-tighter text-black md:text-7xl">
-            Pedal Code
-            <span className="mt-2 block">
-              <span className="inline-block bg-black px-3 py-1 text-3xl tracking-tight text-[#FFD700] md:text-4xl">
-                Speed Shop
-              </span>
-            </span>
-          </h1>
-          <p className="mx-auto mb-6 mt-4 max-w-md text-sm font-bold uppercase tracking-wide text-black">
-            Keeping vintage two-strokes alive since recently
-          </p>
-
-          {/* Shipping Banner */}
-          <div className="mx-auto mb-6 max-w-md rounded-none border-2 border-black bg-white px-4 py-2 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
-            <p className="text-sm font-black uppercase text-black">
+    <div>
+      {/* Hero Band */}
+      <section className="border-b-2 border-ink bg-ink py-14 text-cream sm:py-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <div>
+              <p className="spec-label mb-2 text-amber">
+                3D Printed Parts &amp; Vintage Rides
+              </p>
+              <h1 className="font-display text-5xl font-extrabold uppercase tracking-tight text-cream sm:text-6xl">
+                Pedal Code Speed Shop
+              </h1>
+              <p className="mt-3 max-w-xl text-base text-ink-muted-dark sm:text-lg">
+                Keeping vintage two-strokes alive since recently. Live Shopify
+                inventory with interactive 3D part previews.
+              </p>
+            </div>
+            <div className="inline-flex items-center rounded-[2px] border border-amber bg-amber px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-ink">
               Free Shipping on Orders Over $99
-            </p>
+            </div>
           </div>
         </div>
+      </section>
 
-        <RetroStripe />
-
+      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         {/* 3D Printed Parts Section */}
         <section className="mb-16" aria-labelledby="printed-parts-heading">
-          <div className="mb-8 flex flex-col items-center justify-center gap-2">
-            <div className="flex items-center gap-3 rounded-none border-4 border-black bg-white px-4 py-2 text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-              <Printer className="h-8 w-8" aria-hidden="true" />
+          <div className="mb-8 flex items-center justify-between border-b border-ink/20 pb-4">
+            <div className="flex items-center gap-3">
+              <Printer className="h-6 w-6 text-rust" aria-hidden="true" />
               <h2
                 id="printed-parts-heading"
-                className="text-2xl font-black uppercase tracking-tight md:text-3xl"
+                className="font-display text-3xl font-extrabold uppercase tracking-tight text-ink sm:text-4xl"
               >
                 3D Printed Parts
               </h2>
             </div>
+            <span className="font-mono text-xs uppercase tracking-wider text-ink-muted">
+              {catalogParts.length} items
+            </span>
           </div>
 
           <div aria-live="polite">
             {loadState === "loading" && (
-              <p className="mx-auto mb-6 max-w-md rounded-none border-2 border-black bg-white px-4 py-2 text-center text-sm font-bold text-black">
+              <p className="mx-auto mb-6 max-w-md rounded-[2px] border border-ink/25 bg-cream px-4 py-2.5 text-center font-mono text-xs font-bold uppercase tracking-wider text-ink">
                 Loading live prices and availability…
               </p>
             )}
             {loadState === "failed" && (
               <div
                 role="alert"
-                className="mx-auto mb-6 flex max-w-xl flex-col items-center gap-3 rounded-none border-4 border-black bg-white p-4 text-center text-black sm:flex-row sm:text-left"
+                className="mb-6 flex flex-col items-center gap-3 rounded-[3px] border-2 border-ink bg-cream p-4 text-center text-ink sm:flex-row sm:text-left"
               >
-                <p className="flex-1 text-sm font-bold">
+                <p className="flex-1 text-sm font-medium">
                   We couldn&apos;t load live prices and stock from Shopify.
                   Prices shown may be out of date.
                 </p>
                 <button
                   type="button"
                   onClick={() => void loadProducts()}
-                  className="flex items-center gap-2 rounded-none border-2 border-black bg-[#FFD700] px-4 py-2 text-sm font-black uppercase text-black hover:bg-yellow-400"
+                  className="btn-amber px-4 py-2"
                 >
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   Retry
@@ -1103,61 +1102,63 @@ export default function Shop({
 
         {/* Mopeds for Sale Section */}
         <section className="mb-16" aria-labelledby="mopeds-heading">
-          <div className="mb-8 flex flex-col items-center justify-center gap-2">
-            <div className="flex items-center gap-3 rounded-none border-4 border-black bg-white px-4 py-2 text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-              <Motorcycle className="h-8 w-8" aria-hidden="true" />
+          <div className="mb-8 flex flex-col justify-between gap-2 border-b border-ink/20 pb-4 sm:flex-row sm:items-end">
+            <div className="flex items-center gap-3">
+              <Motorcycle className="h-6 w-6 text-rust" aria-hidden="true" />
               <h2
                 id="mopeds-heading"
-                className="text-2xl font-black uppercase tracking-tight md:text-3xl"
+                className="font-display text-3xl font-extrabold uppercase tracking-tight text-ink sm:text-4xl"
               >
                 Mopeds for Sale
               </h2>
             </div>
-            <p className="rounded-none bg-black px-3 py-1 text-sm font-bold uppercase tracking-wide text-[#FFD700]">
+            <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
               Pre-mix perfection seeking new riders
             </p>
           </div>
 
-          <div className="mx-auto max-w-lg">
+          <div className="mx-auto max-w-3xl">
             {MOPEDS_FOR_SALE.map((moped) => (
               <Card
                 key={moped.name}
-                className="overflow-hidden rounded-none border-4 border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]"
+                className="overflow-hidden rounded-[3px] border-2 border-ink bg-cream md:grid md:grid-cols-12"
               >
-                {moped.image ? (
-                  <div className="relative aspect-square w-full">
+                <div className="relative aspect-square w-full bg-putty md:col-span-6 md:aspect-auto">
+                  {moped.image ? (
                     <Image
                       src={moped.image}
                       alt={moped.name}
                       fill
-                      sizes="(max-width: 640px) 100vw, 512px"
+                      sizes="(max-width: 768px) 100vw, 50vw"
                       className="object-cover"
                     />
+                  ) : (
+                    <PlaceholderImage label="Moped Photo" />
+                  )}
+                </div>
+                <CardContent className="flex flex-col justify-between p-6 md:col-span-6">
+                  <div>
+                    <div className="mb-2 flex items-start justify-between gap-2">
+                      <h3 className="font-display text-3xl font-extrabold uppercase tracking-wide text-ink">
+                        {moped.name}
+                      </h3>
+                      <RetroBadge color="gold">For Sale</RetroBadge>
+                    </div>
+                    <p className="font-mono text-xs font-bold uppercase tracking-wider text-rust">
+                      {moped.specs}
+                    </p>
+                    <p className="mt-3 text-sm leading-relaxed text-ink-muted">
+                      {moped.description}
+                    </p>
                   </div>
-                ) : (
-                  <PlaceholderImage label="Moped Photo" />
-                )}
-                <CardContent className="p-4">
-                  <div className="mb-2 flex items-start justify-between">
-                    <h3 className="text-xl font-black uppercase text-black">
-                      {moped.name}
-                    </h3>
-                    <RetroBadge color="gold">For Sale</RetroBadge>
-                  </div>
-                  <p className="mb-2 text-xs font-black uppercase tracking-wider text-orange-800">
-                    {moped.specs}
-                  </p>
-                  <p className="mb-4 text-sm text-gray-700">{moped.description}</p>
-                  <div className="border-t-2 border-black pt-3">
-                    <div className="mb-3 text-center">
-                      <span className="text-3xl font-black text-black">
+                  <div className="mt-6 border-t border-ink/15 pt-4">
+                    <div className="mb-4 flex items-baseline justify-between">
+                      <span className="spec-label text-ink-muted">Asking</span>
+                      <span className="font-mono text-3xl font-bold text-ink">
                         {moped.price}
                       </span>
                     </div>
-                    <a
-                      href={inquiryHref}
-                      className="flex w-full items-center justify-center gap-2 rounded-none border-2 border-black bg-[#FFD700] py-3 text-sm font-black uppercase text-black transition-all hover:bg-yellow-400 hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
-                    >
+                    <a href={inquiryHref} className="btn-amber w-full py-3">
                       Inquire About This Ride
                     </a>
                   </div>
@@ -1167,75 +1168,80 @@ export default function Shop({
           </div>
         </section>
 
-        <div className="mx-auto mb-12 max-w-2xl rounded-none border-4 border-black bg-white p-6 text-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
-          <p className="mb-4 text-gray-800">
-            We design and print parts for the mopeds manufacturers forgot about.
-            Hobbits, Variants, Ciaos - if it&apos;s broken and out of
-            production, we can probably print it.
-          </p>
-          <p className="mb-4 font-bold text-black">
-            Got a part that doesn&apos;t exist anymore?{" "}
-            <a
-              href={mailtoHref("Custom 3D Print Request")}
-              className="text-orange-800 underline hover:text-black"
-            >
-              Hit us up for custom work.
-            </a>
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-6 border-t-2 border-black pt-4">
-            <a
-              href="https://instagram.com/pedalcodearmy"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 font-bold text-black transition-colors hover:text-orange-800"
-            >
-              <Instagram className="h-5 w-5" aria-hidden="true" />
-              <span className="text-sm">@pedalcodearmy</span>
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-            <a
-              href="https://tiktok.com/@pedal.code"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 font-bold text-black transition-colors hover:text-orange-800"
-            >
-              <TikTokIcon className="h-5 w-5" />
-              <span className="text-sm">@pedal.code</span>
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-          </div>
-        </div>
-
-        {/* Contact CTA */}
-        <section className="text-center">
-          <div className="inline-block rounded-none border-4 border-black bg-black px-8 py-6 shadow-[6px_6px_0px_0px_rgba(255,165,0,1)]">
-            <h3 className="mb-2 text-2xl font-black uppercase text-[#FFD700]">
-              Questions?
-            </h3>
-            <p className="mb-3 text-sm font-bold text-white">
-              Slide into our{" "}
+        {/* Custom Work & Direct Support */}
+        <section className="mb-16 grid gap-6 md:grid-cols-2">
+          <div className="rounded-[3px] border-2 border-ink bg-cream p-6">
+            <p className="spec-label mb-2 text-rust">Custom Fabrication</p>
+            <p className="mb-4 text-sm leading-relaxed text-ink">
+              We design and print parts for the mopeds manufacturers forgot
+              about. Hobbits, Variants, Ciaos—if it&apos;s broken and out of
+              production, we can probably print it.
+            </p>
+            <p className="mb-5 text-sm font-semibold text-ink">
+              Got a part that doesn&apos;t exist anymore?{" "}
+              <a
+                href={mailtoHref("Custom 3D Print Request")}
+                className="text-rust underline underline-offset-4 hover:text-rust-dark"
+              >
+                Hit us up for custom work.
+              </a>
+            </p>
+            <div className="flex flex-wrap items-center gap-5 border-t border-ink/15 pt-4 font-mono text-xs font-bold">
               <a
                 href="https://instagram.com/pedalcodearmy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-orange-300 underline hover:text-[#FFD700]"
+                className="inline-flex items-center gap-2 text-ink transition-colors hover:text-rust"
               >
-                Instagram DMs
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>{" "}
-              or{" "}
-              <a
-                href={`mailto:${CONTACT_EMAIL}`}
-                className="text-orange-300 underline hover:text-[#FFD700]"
-              >
-                shoot us an email
+                <Instagram className="h-4 w-4" aria-hidden="true" />
+                <span>@pedalcodearmy</span>
+                <span className="sr-only">(opens in a new tab)</span>
               </a>
-            </p>
-            <p className="text-sm font-bold text-white">
+              <a
+                href="https://tiktok.com/@pedal.code"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 text-ink transition-colors hover:text-rust"
+              >
+                <TikTokIcon className="h-4 w-4" />
+                <span>@pedal.code</span>
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-[3px] border-2 border-ink bg-ink p-6 text-cream">
+            <div>
+              <p className="spec-label mb-2 text-amber">Direct Support</p>
+              <h3 className="font-display text-3xl font-extrabold uppercase tracking-wide text-cream">
+                Questions?
+              </h3>
+              <p className="mt-2 text-sm text-ink-muted-dark">
+                Slide into our{" "}
+                <a
+                  href="https://instagram.com/pedalcodearmy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber underline underline-offset-4 hover:text-cream"
+                >
+                  Instagram DMs
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>{" "}
+                or{" "}
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="text-amber underline underline-offset-4 hover:text-cream"
+                >
+                  shoot us an email
+                </a>
+                .
+              </p>
+            </div>
+            <p className="mt-6 border-t border-cream/15 pt-4 font-mono text-sm text-cream">
               Or call us:{" "}
               <a
                 href="tel:+15103897975"
-                className="text-orange-300 underline hover:text-[#FFD700]"
+                className="font-bold text-amber underline underline-offset-4 hover:text-cream"
               >
                 (510) 389-7975
               </a>
@@ -1243,52 +1249,56 @@ export default function Shop({
           </div>
         </section>
 
-        {/* Legal Disclaimer */}
-        <section className="mt-16">
-          <div className="rounded-none border-4 border-red-800 bg-red-50 p-6">
-            <h3 className="mb-4 text-center text-lg font-black uppercase text-red-800">
+        {/* Verbatim Legal Disclaimer */}
+        <section>
+          <div className="rounded-[3px] border-2 border-rust bg-cream p-6">
+            <h3 className="mb-4 font-display text-xl font-extrabold uppercase tracking-wide text-rust">
               Important Safety Disclaimer
             </h3>
-            <div className="space-y-3 text-sm text-red-900">
+            <div className="space-y-3 text-xs leading-relaxed text-ink-muted sm:text-sm">
               <p>
-                <strong>USE AT YOUR OWN RISK:</strong> All 3D printed parts sold
-                by Pedal Code Army are provided &quot;as is&quot; without any
-                warranty, express or implied. These parts are not safety tested,
-                certified, or approved by any regulatory agency.
+                <strong className="text-ink">USE AT YOUR OWN RISK:</strong> All
+                3D printed parts sold by Pedal Code Army are provided &quot;as
+                is&quot; without any warranty, express or implied. These parts
+                are not safety tested, certified, or approved by any regulatory
+                agency.
               </p>
               <p>
-                <strong>ASSUMPTION OF RISK:</strong> By purchasing and
-                installing these parts, you acknowledge and accept full
-                responsibility for any and all risks associated with their use,
-                including but not limited to personal injury, death, property
-                damage, or mechanical failure.
+                <strong className="text-ink">ASSUMPTION OF RISK:</strong> By
+                purchasing and installing these parts, you acknowledge and
+                accept full responsibility for any and all risks associated with
+                their use, including but not limited to personal injury, death,
+                property damage, or mechanical failure.
               </p>
               <p>
-                <strong>NOT FOR STREET USE:</strong> These parts are intended
-                for off-road, display, or novelty purposes only. Use on public
-                roads is at your own risk and may not comply with local vehicle
-                safety regulations.
+                <strong className="text-ink">NOT FOR STREET USE:</strong> These
+                parts are intended for off-road, display, or novelty purposes
+                only. Use on public roads is at your own risk and may not comply
+                with local vehicle safety regulations.
               </p>
               <p>
-                <strong>PROFESSIONAL INSTALLATION RECOMMENDED:</strong> We
-                strongly recommend having all parts inspected and installed by a
-                qualified mechanic. Improper installation may result in part
-                failure, accidents, or injury.
+                <strong className="text-ink">
+                  PROFESSIONAL INSTALLATION RECOMMENDED:
+                </strong>{" "}
+                We strongly recommend having all parts inspected and installed
+                by a qualified mechanic. Improper installation may result in
+                part failure, accidents, or injury.
               </p>
               <p>
-                <strong>NO LIABILITY:</strong> Pedal Code Army, its owners,
-                employees, and affiliates shall not be held liable for any
-                damages, injuries, or losses resulting from the use, misuse, or
-                failure of any products sold. This includes direct, indirect,
-                incidental, punitive, and consequential damages.
+                <strong className="text-ink">NO LIABILITY:</strong> Pedal Code
+                Army, its owners, employees, and affiliates shall not be held
+                liable for any damages, injuries, or losses resulting from the
+                use, misuse, or failure of any products sold. This includes
+                direct, indirect, incidental, punitive, and consequential
+                damages.
               </p>
               <p>
-                <strong>WARRANTY DISCLAIMER:</strong> Installing aftermarket
-                parts may void your vehicle&apos;s manufacturer warranty. Pedal
-                Code Army is not responsible for any warranty claims denied as a
-                result of using our products.
+                <strong className="text-ink">WARRANTY DISCLAIMER:</strong>{" "}
+                Installing aftermarket parts may void your vehicle&apos;s
+                manufacturer warranty. Pedal Code Army is not responsible for
+                any warranty claims denied as a result of using our products.
               </p>
-              <p className="pt-2 text-center text-xs font-bold uppercase tracking-wide text-red-700">
+              <p className="border-t border-rust/25 pt-3 text-center font-mono text-[11px] font-bold uppercase tracking-wider text-rust">
                 By completing a purchase, you agree to these terms and
                 conditions.
               </p>
@@ -1296,6 +1306,6 @@ export default function Shop({
           </div>
         </section>
       </div>
-    </>
+    </div>
   );
 }

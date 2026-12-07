@@ -17,7 +17,7 @@ const MYRONS = { url: "https://www.myronsmopeds.com", label: "Myron's Mopeds" };
 
 const BUY_LABEL = (vendor: string) => `Buy the real one → ${vendor}`;
 
-const JET_SIZES = [56, 60, 64, 68, 72, 78, 84] as const;
+const JET_SIZES = [56, 60, 64, 68, 72, 78, 84, 88, 92] as const;
 
 function jetPart(size: number): PartSpec {
   return {
@@ -74,6 +74,22 @@ export const PARTS_CATALOG: PartSpec[] = [
     coolingBonus: 0.04,
     visualTag: "performance",
   },
+  {
+    id: "plug-ngk-b8hs",
+    name: "NGK B8HS Race Plug (Coldest)",
+    slot: "spark-plug",
+    vendor: "east-bay-speed",
+    price: 8,
+    repRequired: 35,
+    compatibleMakes: "all",
+    description:
+      "Two steps colder for high-revving 70–74cc builds and tunnel blasts. Keeps detonation away under sustained WOT; fouls quickly on stock 50cc bikes.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    sparkBonus: 0.08,
+    coolingBonus: 0.08,
+    visualTag: "race",
+  },
 
   // ── MAIN JETS ──────────────────────────────────────────────────────────
   ...JET_SIZES.map(jetPart),
@@ -113,6 +129,24 @@ export const PARTS_CATALOG: PartSpec[] = [
     fuelFlowRate: 1.18,
     visualTag: "performance",
   },
+  {
+    id: "carb-dellorto-19",
+    name: "Dellorto PHBG 19mm Race Carb",
+    slot: "carburetor",
+    vendor: "east-bay-speed",
+    price: 115,
+    repRequired: 35,
+    compatibleMakes: "all",
+    description:
+      "True tunable race carb with serious airflow for kitted top ends. Pairs with a big expansion pipe and wants ~8 jet sizes over stock.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    airflowMult: 1.24,
+    torqueMult: 1.16,
+    maxRpmBonus: 1000,
+    fuelFlowRate: 1.32,
+    visualTag: "race",
+  },
 
   // ── EXHAUSTS ───────────────────────────────────────────────────────────
   {
@@ -131,6 +165,23 @@ export const PARTS_CATALOG: PartSpec[] = [
     powerbandRpm: 5200,
     maxRpmBonus: 0,
     visualTag: "stock",
+  },
+  {
+    id: "pipe-biturbo",
+    name: "Biturbo Exhaust",
+    slot: "exhaust",
+    vendor: "bay-mopeds",
+    price: 85,
+    repRequired: 5,
+    compatibleMakes: "all",
+    description:
+      "Classic budget bolt-on pipe. Keeps low-end street manners while letting the motor breathe past 6,500 rpm. Jet up ~2 sizes.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    torqueMult: 1.04,
+    powerbandRpm: 6600,
+    maxRpmBonus: 700,
+    visualTag: "performance",
   },
   {
     id: "pipe-tecno-boss",
@@ -164,6 +215,23 @@ export const PARTS_CATALOG: PartSpec[] = [
     torqueMult: 0.97,
     powerbandRpm: 9000,
     maxRpmBonus: 2000,
+    visualTag: "race",
+  },
+  {
+    id: "pipe-mlm-sidebleed",
+    name: "MLM People's Sidebleed Pipe",
+    slot: "exhaust",
+    vendor: "east-bay-speed",
+    price: 210,
+    repRequired: 55,
+    compatibleMakes: "all",
+    description:
+      "Hand-welded East Bay legend. Screams on the pipe past 9,500 rpm with relentless top-end pull for Caldecott runs. Jet up ~8 sizes.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    torqueMult: 1.02,
+    powerbandRpm: 9600,
+    maxRpmBonus: 2500,
     visualTag: "race",
   },
 
@@ -203,6 +271,24 @@ export const PARTS_CATALOG: PartSpec[] = [
     visualTag: "performance",
   },
   {
+    id: "cyl-polini-64",
+    name: "Polini 64cc Reed Valve Kit",
+    slot: "cylinder",
+    vendor: "golden-gate-parts",
+    price: 215,
+    repRequired: 30,
+    compatibleMakes: "all",
+    description:
+      "Crisp Italian reed-valve 64cc kit. Strong midrange torque for Berkeley Hills climbs with smooth rev-out. Jet up ~6 sizes.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    torqueMult: 1.35,
+    maxRpmBonus: 750,
+    compressionBonus: 0.08,
+    coolingBonus: 0.07,
+    visualTag: "performance",
+  },
+  {
     id: "cyl-treat-70",
     name: "Treats 70cc Race Kit",
     slot: "cylinder",
@@ -218,6 +304,24 @@ export const PARTS_CATALOG: PartSpec[] = [
     maxRpmBonus: 900,
     compressionBonus: 0.1,
     coolingBonus: 0.1,
+    visualTag: "race",
+  },
+  {
+    id: "cyl-gilardoni-74",
+    name: "Gilardoni 74cc Nikasil Kit",
+    slot: "cylinder",
+    vendor: "east-bay-speed",
+    price: 295,
+    repRequired: 60,
+    compatibleMakes: "all",
+    description:
+      "Nikasil-plated 74cc monster with massive cooling fins. Unmatched torque and top-end pull — feed it a 19mm carb and a huge main jet (~10 sizes up).",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    torqueMult: 1.52,
+    maxRpmBonus: 1200,
+    compressionBonus: 0.12,
+    coolingBonus: 0.14,
     visualTag: "race",
   },
 
@@ -253,6 +357,23 @@ export const PARTS_CATALOG: PartSpec[] = [
     maxRpmBonus: 200,
     visualTag: "performance",
   },
+  {
+    id: "filter-velocity-stack",
+    name: "CNC Velocity Stack",
+    slot: "air-filter",
+    vendor: "east-bay-speed",
+    price: 42,
+    repRequired: 25,
+    compatibleMakes: "all",
+    description:
+      "Wide-open machined aluminum intake bell. Loud induction bark and maximum airflow at WOT — leans you out ~4 jet sizes.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    airflowMult: 1.1,
+    torqueMult: 1.05,
+    maxRpmBonus: 450,
+    visualTag: "race",
+  },
 
   // ── FUEL FILTERS ───────────────────────────────────────────────────────
   {
@@ -269,6 +390,21 @@ export const PARTS_CATALOG: PartSpec[] = [
     realVendorLabel: BUY_LABEL(TREATLAND.label),
     fuelFlowRate: 1,
     visualTag: "stock",
+  },
+  {
+    id: "fuel-filter-highflow",
+    name: "High-Flow Glass Fuel Filter",
+    slot: "fuel-filter",
+    vendor: "golden-gate-parts",
+    price: 16,
+    repRequired: 10,
+    compatibleMakes: "all",
+    description:
+      "Washable brass-mesh glass filter. Keeps big 15–19mm carbs from draining the float bowl on long WOT climbs.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    fuelFlowRate: 1.12,
+    visualTag: "performance",
   },
 
   // ── IGNITIONS ──────────────────────────────────────────────────────────
@@ -332,6 +468,22 @@ export const PARTS_CATALOG: PartSpec[] = [
     realVendorLabel: BUY_LABEL(MOPEDS_1977.label),
     visualTag: "stock",
   },
+  {
+    id: "gasket-reed-block",
+    name: "Ported Carbon Reed Block & Gasket",
+    slot: "intake-gasket",
+    vendor: "east-bay-speed",
+    price: 65,
+    repRequired: 25,
+    compatibleMakes: "all",
+    description:
+      "CNC reed spacer with carbon petals and fresh seals. Cures intake air leaks while sharpening throttle response and airflow. Jet up ~2 sizes.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    airflowMult: 1.06,
+    torqueMult: 1.05,
+    visualTag: "race",
+  },
 
   // ── CLUTCHES ───────────────────────────────────────────────────────────
   {
@@ -347,6 +499,21 @@ export const PARTS_CATALOG: PartSpec[] = [
     realVendorLabel: BUY_LABEL(MYRONS.label),
     clutchGrip: 1,
     visualTag: "stock",
+  },
+  {
+    id: "clutch-blue-springs",
+    name: "2-Shoe Clutch (Blue Race Springs)",
+    slot: "clutch",
+    vendor: "golden-gate-parts",
+    price: 52,
+    repRequired: 15,
+    compatibleMakes: "all",
+    description:
+      "Stiffer blue springs delay engagement until the motor is spinning harder. Snappier launches off stoplights without full race harshness.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    clutchGrip: 1.08,
+    visualTag: "performance",
   },
   {
     id: "clutch-3shoe-race",
@@ -392,6 +559,22 @@ export const PARTS_CATALOG: PartSpec[] = [
     realVendorLabel: BUY_LABEL(TREATLAND.label),
     clutchGrip: 1.06,
     visualTag: "performance",
+  },
+  {
+    id: "belt-malossi-multivar",
+    name: "Malossi Multivar Variator & Belt Kit",
+    slot: "belt",
+    vendor: "east-bay-speed",
+    price: 95,
+    repRequired: 35,
+    compatibleMakes: ["honda-hobbit", "derbi-variant"],
+    description:
+      "Tuned roller ramps plus reinforced Kevlar belt. Holds the motor dead-center in the pipe powerband all the way to top speed.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    clutchGrip: 1.16,
+    maxRpmBonus: 400,
+    visualTag: "race",
   },
 ];
 
@@ -497,6 +680,45 @@ export const CRAIGSLIST_LISTINGS: CraigslistListing[] = [
     accentHex: "#FAFAF9",
     starterFaults: ["clogged-fuel", "fouled-plug"],
   },
+  {
+    id: "cl-puch-magnum",
+    make: "puch-maxi",
+    title: "1978 Puch Maxi Cafe — 65cc Airsal + Biturbo",
+    sellerBlurb:
+      "Kitted 65cc with a Biturbo pipe and pod filter. Pulls hard till it blubbers and smokes out the whole block. Too fast for my commute, my loss your gain.",
+    price: 290,
+    repRequired: 20,
+    colorHex: "#18181B",
+    accentHex: "#E09F1F",
+    starterFaults: ["rich-jet", "fouled-plug"],
+    starterJetOffset: 12,
+  },
+  {
+    id: "cl-hobbit-pa50ii",
+    make: "honda-hobbit",
+    title: "1981 Honda Hobbit PA50II — yellow variated ripper",
+    sellerBlurb:
+      "PA50II with a 15mm SHA and Proma pipe bolted on. Screams down Telegraph when it feels like starting, then dies at red lights. Bring a truck.",
+    price: 340,
+    repRequired: 30,
+    colorHex: "#EAB308",
+    accentHex: "#18181B",
+    starterFaults: ["air-leak", "lean-jet"],
+    starterJetOffset: -8,
+  },
+  {
+    id: "cl-tomos-sprint",
+    make: "tomos-a35",
+    title: "1994 Tomos A35 Sprint — Polini 64cc project",
+    sellerBlurb:
+      "Fresh Polini 64cc kit and HPI CDI, lost interest mid-build. Kicks over kinda soft and won't stay lit past half throttle. Serious buyers only.",
+    price: 380,
+    repRequired: 45,
+    colorHex: "#991B1B",
+    accentHex: "#F5F5F4",
+    starterFaults: ["low-compression", "clogged-fuel"],
+    starterJetOffset: -4,
+  },
 ];
 
 const PARTS_BY_ID = new Map(PARTS_CATALOG.map((p) => [p.id, p] as const));
@@ -523,11 +745,18 @@ export const CATALOG_JET_SIZES: number[] = [...JET_SIZES];
 /** How many jet sizes each upgrade asks for on top of the stock 60. */
 const IDEAL_JET_DELTA: Record<string, number> = {
   "carb-dellorto-15": 4,
+  "carb-dellorto-19": 8,
+  "pipe-biturbo": 2,
   "pipe-tecno-boss": 4,
   "pipe-proma-circuit": 6,
+  "pipe-mlm-sidebleed": 8,
   "cyl-airsal-65": 6,
+  "cyl-polini-64": 6,
   "cyl-treat-70": 8,
+  "cyl-gilardoni-74": 10,
   "filter-mesh-pod": 2,
+  "filter-velocity-stack": 4,
+  "gasket-reed-block": 2,
 };
 
 const MAKE_BASE_JET: Record<SimBikeMake, number> = {

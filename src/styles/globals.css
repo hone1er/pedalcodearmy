@@ -4,73 +4,155 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 240 5.9% 10%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 10% 3.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
-  }
-  .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-  }
-}
+    /* Core East Bay Workshop & Zine Palette */
+    --paper: 41 37% 92%;          /* #F2EDE2 — aged manual stock */
+    --cream: 42 45% 96%;          /* #FAF7F0 — elevated cardstock */
+    --putty: 42 32% 85%;          /* #E6DFCE — wells & subtle bands */
+    --ink: 40 8% 8%;              /* #151412 — oil-black ink */
+    --graphite: 36 8% 13%;        /* #23211E — dark surface cards */
+    --ink-muted: 39 9% 29%;       /* #524D44 — secondary text on light (~7.4:1) */
+    --ink-muted-dark: 40 11% 61%; /* #A69F91 — secondary text on dark (~7.3:1) */
+    --amber: 40 76% 50%;          /* #E09F1F — Crane Amber (dark ink on fill, or on dark) */
+    --amber-bright: 40 82% 58%;   /* #ECB23B — amber hover */
+    --rust: 12 69% 38%;           /* #A63A1E — Workshop Rust (~5.8:1 on paper) */
+    --rust-dark: 12 72% 30%;      /* #842B15 — rust hover */
 
-@layer base {
-  html {
-    scroll-padding-top: 5rem;
+    /* Semantic UI Mappings */
+    --background: 41 37% 92%;
+    --foreground: 40 8% 8%;
+    --card: 42 45% 96%;
+    --card-foreground: 40 8% 8%;
+    --popover: 42 45% 96%;
+    --popover-foreground: 40 8% 8%;
+    --primary: 40 76% 50%;
+    --primary-foreground: 40 8% 8%;
+    --secondary: 42 32% 85%;
+    --secondary-foreground: 40 8% 8%;
+    --muted: 42 32% 85%;
+    --muted-foreground: 39 9% 29%;
+    --accent: 12 69% 38%;
+    --accent-foreground: 42 45% 96%;
+    --destructive: 12 69% 38%;
+    --destructive-foreground: 42 45% 96%;
+    --border: 40 23% 76%;
+    --input: 40 20% 72%;
+    --ring: 40 76% 50%;
+    --radius: 0.25rem;
+
+    --chart-1: 40 76% 50%;
+    --chart-2: 12 69% 38%;
+    --chart-3: 39 9% 29%;
+    --chart-4: 42 32% 65%;
+    --chart-5: 32 62% 48%;
   }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    background-color: hsl(var(--paper));
+    color: hsl(var(--ink));
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     html {
       scroll-behavior: smooth;
     }
   }
-  * {
-    @apply border-border;
-  }
+
   body {
-    @apply bg-background text-foreground;
+    @apply bg-paper font-sans text-ink antialiased selection:bg-amber/35 selection:text-ink;
+    font-feature-settings: "kern" 1, "liga" 1;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-rust;
+  }
+}
+
+@layer components {
+  /* Workshop spec-sheet dashed hairline divider */
+  .spec-rule {
+    background-image: linear-gradient(
+      to right,
+      hsl(var(--ink) / 0.25) 50%,
+      transparent 50%
+    );
+    background-size: 8px 1px;
+    background-repeat: repeat-x;
+    height: 1px;
+  }
+
+  .spec-rule-dark {
+    background-image: linear-gradient(
+      to right,
+      hsl(var(--cream) / 0.2) 50%,
+      transparent 50%
+    );
+    background-size: 8px 1px;
+    background-repeat: repeat-x;
+    height: 1px;
+  }
+
+  /* Technical mono eyebrow / spec label */
+  .spec-label {
+    @apply font-mono text-[11px] font-bold uppercase tracking-[0.14em];
+  }
+
+  /* Mechanical zine / workshop buttons (120ms crisp inversions) */
+  .btn-amber {
+    @apply inline-flex items-center justify-center gap-2 rounded-[2px] border-2 border-ink bg-amber px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-ink transition-colors duration-150 hover:bg-amber-bright active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-ink {
+    @apply inline-flex items-center justify-center gap-2 rounded-[2px] border-2 border-ink bg-ink px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-cream transition-colors duration-150 hover:bg-amber hover:text-ink active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-[2px] border-2 border-ink bg-cream px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-ink transition-colors duration-150 hover:bg-ink hover:text-cream active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-outline-dark {
+    @apply inline-flex items-center justify-center gap-2 rounded-[2px] border-2 border-cream/35 bg-transparent px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-cream transition-colors duration-150 hover:border-amber hover:bg-amber hover:text-ink active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  /* Crisp zine card surface */
+  .zine-card {
+    @apply rounded-[3px] border border-ink/20 bg-cream transition-colors duration-150;
+  }
+
+  .zine-card-interactive {
+    @apply rounded-[3px] border border-ink/25 bg-cream transition-all duration-150 hover:border-ink;
+  }
+}
+
+@layer utilities {
+  .delay-75 {
+    animation-delay: 75ms;
+  }
+  .delay-150 {
+    animation-delay: 150ms;
+  }
+  .delay-225 {
+    animation-delay: 225ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

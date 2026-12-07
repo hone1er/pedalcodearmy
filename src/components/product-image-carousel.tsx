@@ -5,14 +5,16 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 
-// Three.js is large; only load it when a product actually has a 3D model slide.
 const Model3dViewer = dynamic(
   () => import("@/components/model-3d-viewer").then((mod) => mod.Model3dViewer),
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full w-full items-center justify-center bg-[#111216]">
-        <Loader2 className="h-8 w-8 animate-spin text-[#FFD700]" aria-hidden="true" />
+      <div className="flex h-full w-full items-center justify-center bg-ink">
+        <Loader2
+          className="h-7 w-7 animate-spin text-amber"
+          aria-hidden="true"
+        />
         <span className="sr-only">Loading 3D viewer…</span>
       </div>
     ),
@@ -34,11 +36,11 @@ export type CarouselMedia =
 interface ProductImageCarouselProps {
   media: CarouselMedia[];
   alt: string;
-  /** Set on the first product card only, so just one above-the-fold image is preloaded. */
   isPriorityCard?: boolean;
 }
 
-const CARD_IMAGE_SIZES = "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw";
+const CARD_IMAGE_SIZES =
+  "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw";
 const SWIPE_THRESHOLD_PX = 40;
 
 function mediaKindLabel(item: CarouselMedia): string {
@@ -86,8 +88,8 @@ export function ProductImageCarousel({
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (count < 2 || event.defaultPrevented) return;
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    // Leave arrow keys to native video controls (seek/volume).
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
     if (event.target instanceof HTMLVideoElement) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
@@ -99,14 +101,15 @@ export function ProductImageCarousel({
   };
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
-    // Don't hijack scrubbing/volume gestures on native video controls.
     if (event.target instanceof HTMLVideoElement) {
       touchStartRef.current = null;
       return;
     }
     const touch = event.touches[0];
     touchStartRef.current =
-      touch && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+      touch && event.touches.length === 1
+        ? { x: touch.clientX, y: touch.clientY }
+        : null;
   };
 
   const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
@@ -116,7 +119,11 @@ export function ProductImageCarousel({
     if (!start || !touch || count < 2) return;
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
-    if (Math.abs(dx) < SWIPE_THRESHOLD_PX || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    if (
+      Math.abs(dx) < SWIPE_THRESHOLD_PX ||
+      Math.abs(dx) < Math.abs(dy) * 1.2
+    )
+      return;
     if (dx < 0) {
       goNext();
     } else {
@@ -128,7 +135,7 @@ export function ProductImageCarousel({
 
   return (
     <div
-      className="relative aspect-square w-full overflow-hidden bg-black outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-[#FFD700]"
+      className="relative aspect-square w-full overflow-hidden bg-ink outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber"
       role="region"
       aria-roledescription="carousel"
       aria-label={`${alt} media`}
@@ -142,11 +149,10 @@ export function ProductImageCarousel({
     >
       {media.map((item, i) => {
         const isActive = i === activeIndex;
-        // `invisible` (visibility: hidden) keeps off-slide content — notably the
-        // shadow-DOM controls of <video controls> — out of the Tab order.
-        // Transitioning visibility alongside opacity preserves the fade-out.
-        const baseClass = `absolute inset-0 transition-[opacity,visibility] duration-300 ${
-          isActive ? "visible z-10 opacity-100" : "pointer-events-none invisible z-0 opacity-0"
+        const baseClass = `absolute inset-0 transition-[opacity,visibility] duration-200 ${
+          isActive
+            ? "visible z-10 opacity-100"
+            : "pointer-events-none invisible z-0 opacity-0"
         }`;
         const slideProps = {
           className: baseClass,
@@ -181,8 +187,6 @@ export function ProductImageCarousel({
                 src={item.src}
                 poster={item.poster}
                 preload="none"
-                // Always muted: autoplaying any slide must never start audio
-                // (and unmuted autoplay is blocked by browsers anyway).
                 muted
                 playsInline
                 loop
@@ -210,12 +214,11 @@ export function ProductImageCarousel({
           );
         }
 
-        // embed
         return (
           <div
             key={`${item.src}-${i}`}
             {...slideProps}
-            className={`${baseClass} flex items-center justify-center bg-black`}
+            className={`${baseClass} flex items-center justify-center bg-ink`}
           >
             {isActive && (
               <iframe
@@ -245,20 +248,20 @@ export function ProductImageCarousel({
             type="button"
             onClick={goPrev}
             aria-label="Previous media"
-            className="absolute left-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-none border-2 border-black bg-white text-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all hover:bg-[#FFD700]"
+            className="absolute left-2.5 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[2px] border border-ink bg-cream/95 text-ink transition-colors hover:bg-amber"
           >
-            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={goNext}
             aria-label="Next media"
-            className="absolute right-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-none border-2 border-black bg-white text-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all hover:bg-[#FFD700]"
+            className="absolute right-2.5 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[2px] border border-ink bg-cream/95 text-ink transition-colors hover:bg-amber"
           >
-            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
 
-          <div className="absolute bottom-1 left-1/2 z-20 flex -translate-x-1/2 items-center rounded-none border-2 border-black bg-white px-1">
+          <div className="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center rounded-[2px] border border-ink bg-cream/95 px-1">
             {media.map((item, i) => {
               const isActive = i === activeIndex;
               const label = `Show ${mediaKindLabel(item)} ${i + 1} of ${count}`;
@@ -274,8 +277,10 @@ export function ProductImageCarousel({
                   {item.type === "model3d" ? (
                     <span
                       aria-hidden="true"
-                      className={`border border-black px-1 py-0.5 text-[10px] font-black uppercase leading-none ${
-                        isActive ? "bg-black text-[#FFD700]" : "bg-[#FFD700] text-black"
+                      className={`rounded-[1px] border border-ink px-1 py-0.5 font-mono text-[10px] font-bold uppercase leading-none ${
+                        isActive
+                          ? "bg-ink text-amber"
+                          : "bg-amber text-ink"
                       }`}
                     >
                       3D
@@ -283,8 +288,8 @@ export function ProductImageCarousel({
                   ) : (
                     <span
                       aria-hidden="true"
-                      className={`block h-2.5 w-2.5 border border-black ${
-                        isActive ? "bg-black" : "bg-white"
+                      className={`block h-2 w-2 rounded-[1px] border border-ink transition-colors ${
+                        isActive ? "bg-rust" : "bg-cream"
                       }`}
                     />
                   )}

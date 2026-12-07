@@ -23,7 +23,7 @@ export default function GameLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div
-      className={`${bangers.variable} ${orbitron.variable} ${russoOne.variable} bg-black text-white`}
+      className={`${bangers.variable} ${orbitron.variable} ${russoOne.variable} h-[100dvh] w-full overflow-hidden bg-[#0D0C0A] text-cream`}
     >
       {children}
     </div>

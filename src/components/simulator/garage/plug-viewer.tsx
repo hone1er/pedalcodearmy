@@ -260,7 +260,7 @@ export function PlugViewer({ color, onClose }: PlugViewerProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="plug-viewer-title"
@@ -270,18 +270,17 @@ export function PlugViewer({ color, onClose }: PlugViewerProps) {
     >
       <div
         ref={dialogRef}
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto border-4 border-[#FFD700] bg-zinc-950 text-white shadow-[10px_10px_0px_0px_#FFD700]"
+        className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-[2px] border-2 border-amber bg-[#141210] text-cream"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b-4 border-[#FFD700] bg-[#FFD700] px-5 py-3 text-black">
+        <div className="flex items-center justify-between gap-3 border-b border-amber/60 bg-amber px-4 py-3 text-[#0D0C0A] sm:px-5">
           <div className="flex items-center gap-2">
             <Flame className="h-5 w-5" aria-hidden="true" />
             <h2
               id="plug-viewer-title"
-              className="text-2xl tracking-wider sm:text-3xl"
-              style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
+              className="font-display text-2xl font-extrabold uppercase tracking-wide sm:text-3xl"
             >
-              SPARK PLUG CHOP VIEWER
+              Spark Plug Chop Viewer
             </h2>
           </div>
           <button
@@ -289,9 +288,9 @@ export function PlugViewer({ color, onClose }: PlugViewerProps) {
             type="button"
             onClick={onClose}
             aria-label="Close spark plug viewer"
-            className="border-2 border-black bg-black p-1.5 text-[#FFD700] transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
+            className="rounded-[2px] border border-black/40 bg-black/85 p-2 text-amber transition-colors hover:bg-black"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -478,11 +477,11 @@ export function PlugViewer({ color, onClose }: PlugViewerProps) {
               </p>
             </div>
 
-            <div className="border-2 border-[#FFD700]/60 bg-black p-3.5">
-              <p className="text-[11px] font-black uppercase tracking-widest text-[#FFD700]">
+            <div className="rounded-[2px] border border-amber/40 bg-[#0A0908] p-3.5">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-amber">
                 2-Stroke Tuner Tip
               </p>
-              <p className="mt-1 text-sm font-medium text-zinc-100">
+              <p className="mt-1 text-xs leading-relaxed text-cream/90 sm:text-sm">
                 {profile.nextStep}
               </p>
             </div>
@@ -490,39 +489,39 @@ export function PlugViewer({ color, onClose }: PlugViewerProps) {
         </div>
 
         {/* 4-Color 2-Stroke Reference Strip */}
-        <div className="border-t-2 border-zinc-800 bg-black px-5 py-4">
-          <p className="mb-3 text-xs font-black uppercase tracking-widest text-zinc-400">
+        <div className="border-t border-cream/15 bg-[#0A0908] px-4 py-4 sm:px-5">
+          <p className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted-dark">
             2-Stroke Plug Reading Reference Chart
           </p>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {REFERENCE_STRIP.map((ref) => {
               const active = ref.bucket === profile.bucket;
               return (
                 <div
                   key={ref.bucket}
-                  className={`flex flex-col items-center border-2 p-2.5 text-center ${
+                  className={`flex flex-col items-center rounded-[2px] border p-2.5 text-center ${
                     active
-                      ? "border-[#FFD700] bg-[#FFD700]/15 shadow-[3px_3px_0px_0px_#FFD700]"
-                      : "border-zinc-800 bg-zinc-950 opacity-75"
+                      ? "border-amber bg-amber/15"
+                      : "border-cream/10 bg-[#141210] opacity-75"
                   }`}
                 >
                   <span
                     aria-hidden="true"
-                    className="h-9 w-9 rounded-full border-2 border-zinc-500"
+                    className="h-8 w-8 rounded-full border border-cream/30"
                     style={{ background: ref.swatch }}
                   />
                   <span
-                    className={`mt-2 text-xs font-black uppercase ${
-                      active ? "text-[#FFD700]" : "text-white"
+                    className={`mt-2 font-mono text-[11px] font-bold uppercase ${
+                      active ? "text-amber" : "text-cream"
                     }`}
                   >
                     {ref.label}
                   </span>
-                  <span className="mt-0.5 text-[10px] font-medium text-zinc-400">
+                  <span className="mt-0.5 text-[10px] text-ink-muted-dark">
                     {ref.sub}
                   </span>
                   {active && (
-                    <span className="mt-1.5 bg-[#FFD700] px-1.5 py-0.5 text-[9px] font-black uppercase text-black">
+                    <span className="mt-1.5 rounded-[2px] bg-amber px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#0D0C0A]">
                       Your Plug
                     </span>
                   )}
@@ -535,7 +534,7 @@ export function PlugViewer({ color, onClose }: PlugViewerProps) {
             <button
               type="button"
               onClick={onClose}
-              className="border-2 border-[#FFD700] bg-[#FFD700] px-6 py-2 text-sm font-black uppercase tracking-wider text-black transition-colors hover:bg-yellow-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700] focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+              className="min-h-[44px] w-full rounded-[2px] border-2 border-amber bg-amber px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#0D0C0A] transition-colors hover:bg-amber-bright sm:w-auto"
             >
               Reinstall Plug &amp; Return
             </button>

@@ -2,9 +2,7 @@ import PedalCodeArmyLanding from "@/components/pedal-code-army-landing-v2";
 import { type Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: {
-    absolute: "Pedal Code Army | East Bay Moped Gang & 3D Printed Parts",
-  },
+  title: "Pedal Code Army | East Bay Moped Gang & 3D Printed Parts",
   description:
     "Join the East Bay's premier moped gang! Weekly rides, vintage moped repairs, and custom 3D printed parts. Ride together, wrench together, and embrace the two-stroke madness.",
   keywords: [
@@ -62,15 +60,10 @@ const jsonLd = {
 
 export default function HomePage() {
   return (
-    <main
-      id="main-content"
-      className="flex min-h-screen flex-col items-center justify-center bg-[#FFD700] text-black"
-    >
+    <main className="bg-paper text-ink">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-        }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <PedalCodeArmyLanding />
     </main>

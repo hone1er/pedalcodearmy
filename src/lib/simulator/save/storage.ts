@@ -37,7 +37,10 @@ const plugColorSchema = z.enum([
 const routeIdSchema = z.enum([
   "telegraph-coffee",
   "lake-merritt-cruise",
+  "alameda-shoreline",
+  "san-pablo-taco",
   "grizzly-peak-climb",
+  "skyline-ridge",
   "midnight-tunnel",
 ]);
 const upgradeIdSchema = z.enum(["gauge-tach", "gauge-cht", "tool-stethoscope"]);
@@ -105,6 +108,10 @@ export const SaveSchema: z.ZodType<SimSaveState> = z.object({
   completedRoutes: z.array(routeIdSchema),
   routeMedals: z.record(routeIdSchema, z.array(routeMedalSchema)).optional(),
   runnerBestDistanceM: z.number().finite().min(0).optional(),
+  completedJobs: z.array(z.string()).optional(),
+  activeJobId: z.string().nullable().optional(),
+  claimedDailyDate: z.string().nullable().optional(),
+  defeatedRivals: z.array(z.string()).optional(),
   journal: z.array(
     z.object({
       id: z.string(),

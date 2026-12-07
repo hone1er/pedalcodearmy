@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function GamePage() {
   return (
-    <main id="main-content">
+    <main id="main-content" className="h-full w-full">
       <SimulatorRoot />
     </main>
   );

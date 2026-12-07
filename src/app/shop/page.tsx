@@ -60,20 +60,38 @@ const ORGANIZATION_ID = `${SITE_URL}/#organization`;
 
 type JsonLdNode = Record<string, unknown>;
 
-const SIDE_COVERS_PRODUCT: JsonLdNode = {
+const LEFT_SIDE_COVER_PRODUCT: JsonLdNode = {
   "@type": "Product",
-  name: "Puch Magnum Side Covers",
+  name: "Puch Magnum Side Cover (Left)",
   description:
-    "3D printed side covers for Puch Magnum mopeds. Available plain or with custom embossed text. Durable PETG material.",
+    "3D printed left-side replacement cover for Puch Magnum mopeds. Durable PETG material.",
   image: `${SITE_URL}/images/products/SideCoverRight.png`,
-  url: `${SITE_URL}/shop/side-covers`,
+  url: `${SHOP_URL}#puch-magnum-side-cover-left`,
   brand: { "@type": "Brand", name: "Pedal Code Army" },
   offers: {
-    "@type": "AggregateOffer",
-    lowPrice: "50",
-    highPrice: "60",
+    "@type": "Offer",
+    price: "50",
     priceCurrency: "USD",
     availability: "https://schema.org/PreOrder",
+    url: `${SHOP_URL}#puch-magnum-side-cover-left`,
+    seller: { "@id": ORGANIZATION_ID },
+  },
+};
+
+const RIGHT_SIDE_COVER_PRODUCT: JsonLdNode = {
+  "@type": "Product",
+  name: "Puch Magnum Side Cover (Right)",
+  description:
+    "3D printed right-side replacement cover for Puch Magnum mopeds. Durable PETG material.",
+  image: `${SITE_URL}/images/products/SideCoverRight.png`,
+  url: `${SHOP_URL}#puch-magnum-side-cover-right`,
+  brand: { "@type": "Brand", name: "Pedal Code Army" },
+  offers: {
+    "@type": "Offer",
+    price: "50",
+    priceCurrency: "USD",
+    availability: "https://schema.org/PreOrder",
+    url: `${SHOP_URL}#puch-magnum-side-cover-right`,
     seller: { "@id": ORGANIZATION_ID },
   },
 };
@@ -185,15 +203,35 @@ function buildJsonLd(products: StorefrontProduct[]) {
     .map(storefrontProductToJsonLd)
     .filter((node): node is JsonLdNode => node !== null);
 
-  const hasLiveSideCovers = products.some((product) => {
+  const hasLiveLeftCover = products.some((product) => {
     const text = `${product.handle} ${product.title}`.toLowerCase();
-    return text.includes("magnum") && text.includes("side") && text.includes("cover");
+    return (
+      text.includes("magnum") &&
+      text.includes("side") &&
+      text.includes("cover") &&
+      text.includes("left")
+    );
   });
+
+  const hasLiveRightCover = products.some((product) => {
+    const text = `${product.handle} ${product.title}`.toLowerCase();
+    return (
+      text.includes("magnum") &&
+      text.includes("side") &&
+      text.includes("cover") &&
+      text.includes("right")
+    );
+  });
+
+  const fallbackSideCovers: JsonLdNode[] = [
+    ...(hasLiveLeftCover ? [] : [LEFT_SIDE_COVER_PRODUCT]),
+    ...(hasLiveRightCover ? [] : [RIGHT_SIDE_COVER_PRODUCT]),
+  ];
 
   const productNodes =
     liveProducts.length > 0
-      ? [...liveProducts, ...(hasLiveSideCovers ? [] : [SIDE_COVERS_PRODUCT])]
-      : [SIDE_COVERS_PRODUCT, ...FALLBACK_PRODUCTS];
+      ? [...liveProducts, ...fallbackSideCovers]
+      : [LEFT_SIDE_COVER_PRODUCT, RIGHT_SIDE_COVER_PRODUCT, ...FALLBACK_PRODUCTS];
 
   return {
     "@context": "https://schema.org",
@@ -252,7 +290,7 @@ export default async function ShopPage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-[#FFD700] to-[#15162c] text-white focus:outline-none"
+        className="min-h-screen bg-paper text-ink focus:outline-none"
       >
         <Shop
           initialShopifyProducts={shopifyProducts}

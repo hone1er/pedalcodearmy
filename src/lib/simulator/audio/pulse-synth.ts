@@ -27,7 +27,18 @@ export type GarageSfxKind =
   | "compression-kick"
   | "spark-snap"
   | "jet-click"
-  | "switch-flip";
+  | "switch-flip"
+  | "clean-scrub"
+  | "oil-pour";
+
+export type UiSfxKind =
+  | "tab-click"
+  | "buy-register"
+  | "countdown-tick"
+  | "countdown-go"
+  | "new-record"
+  | "error-buzz"
+  | "bike-switch";
 
 export interface GarageSfxOpts {
   sparkQuality?: "fat-blue" | "weak-orange" | "none";
@@ -575,6 +586,65 @@ export class PulseSynth {
       case "switch-flip":
         this.playToneSweep(now, 960, 410, 0.026, "triangle", 0.14);
         this.playNoiseBurst(now, 0.02, 1950, 2.8, 0.1);
+        break;
+      case "clean-scrub":
+        this.playNoiseSweep(now, 0.16, 2200, 4200, 1.8, 0.16);
+        this.playNoiseSweep(now + 0.14, 0.14, 3800, 1900, 2.0, 0.13);
+        break;
+      case "oil-pour":
+        this.playToneSweep(now, 210, 340, 0.075, "sine", 0.16);
+        this.playToneSweep(now + 0.085, 250, 410, 0.075, "sine", 0.16);
+        this.playToneSweep(now + 0.17, 300, 490, 0.09, "sine", 0.14);
+        break;
+    }
+  }
+
+  /**
+   * Tactile UI, shop register, countdown, and arcade fanfare SFX.
+   */
+  playUi(kind: UiSfxKind): void {
+    if (
+      this.disposed ||
+      this.paused ||
+      this.ctx?.state !== "running" ||
+      this.muted ||
+      !this.sfxBus
+    ) {
+      return;
+    }
+
+    const now = this.ctx.currentTime;
+
+    switch (kind) {
+      case "tab-click":
+        this.playToneSweep(now, 1180, 680, 0.016, "triangle", 0.08);
+        this.playNoiseBurst(now, 0.012, 2600, 3.2, 0.045);
+        break;
+      case "buy-register":
+        this.playNoiseBurst(now, 0.025, 3200, 3.0, 0.1);
+        this.playToneSweep(now + 0.015, 1318.5, 1318.5, 0.11, "triangle", 0.14);
+        this.playToneSweep(now + 0.085, 1975.5, 1975.5, 0.22, "sine", 0.16);
+        break;
+      case "countdown-tick":
+        this.playToneSweep(now, 523.25, 493.88, 0.12, "square", 0.09);
+        break;
+      case "countdown-go":
+        this.playToneSweep(now, 783.99, 1046.5, 0.18, "triangle", 0.16);
+        this.playToneSweep(now + 0.04, 220, 520, 0.22, "sawtooth", 0.1);
+        break;
+      case "new-record": {
+        const notes = [587.33, 739.99, 880, 1174.66];
+        notes.forEach((freq, idx) => {
+          this.playToneSweep(now + idx * 0.065, freq, freq, 0.2, "triangle", 0.14);
+        });
+        break;
+      }
+      case "error-buzz":
+        this.playToneSweep(now, 165, 115, 0.11, "sawtooth", 0.1);
+        break;
+      case "bike-switch":
+        this.playToneSweep(now, 1680, 2100, 0.03, "sine", 0.07);
+        this.playToneSweep(now + 0.045, 920, 520, 0.035, "triangle", 0.1);
         break;
     }
   }

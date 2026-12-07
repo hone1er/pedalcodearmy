@@ -1,21 +1,42 @@
 "use client";
 
-import {
-  CheckCircle2,
-  Lock,
-  MapPin,
-  Tag,
-  Wrench,
-} from "lucide-react";
+import { CheckCircle2, Lock, MapPin, Tag, Wrench } from "lucide-react";
+import { playUiSfx, triggerHaptic } from "@/lib/simulator/audio/ui-sfx";
 import type { SimBikeMake } from "@/lib/simulator/contract";
-import { CRAIGSLIST_LISTINGS } from "@/lib/simulator/economy/catalog";
-import { useSimStore } from "@/lib/simulator/store/sim-store";
+import {
+  CRAIGSLIST_LISTINGS,
+  getPartById,
+} from "@/lib/simulator/economy/catalog";
+import {
+  LISTING_HARDWARE,
+  useSimStore,
+} from "@/lib/simulator/store/sim-store";
+import { MopedPreviewSvg } from "../shared/bike-frame-svg";
 
-const MAKE_LABELS: Record<SimBikeMake, string> = {
-  "puch-maxi": "PUCH MAXI",
-  "honda-hobbit": "HONDA HOBBIT",
-  "derbi-variant": "DERBI VARIANT",
-  "tomos-a35": "TOMOS A35",
+const MAKE_SPECS: Record<
+  SimBikeMake,
+  { label: string; engine: string; drive: string }
+> = {
+  "puch-maxi": {
+    label: "PUCH MAXI",
+    engine: "E50 Single-Speed",
+    drive: "Centrifugal Clutch",
+  },
+  "honda-hobbit": {
+    label: "HONDA HOBBIT",
+    engine: "PA50 49cc",
+    drive: "Variated Belt",
+  },
+  "derbi-variant": {
+    label: "DERBI VARIANT",
+    engine: "Flat Reed 49cc",
+    drive: "Variated Belt",
+  },
+  "tomos-a35": {
+    label: "TOMOS A35",
+    engine: "A35 2-Speed",
+    drive: "2-Speed Auto",
+  },
 };
 
 const BAY_NEIGHBORHOODS = [
@@ -23,86 +44,120 @@ const BAY_NEIGHBORHOODS = [
   "berkeley / ashby",
   "alameda / west end",
   "emeryville / san pablo",
-  "san leandro / east 14th",
+  "oakland / fruitvale",
+  "el cerrito / del norte",
 ];
 
 export function CraigslistMarket() {
   const { save, buyCraigslistBike, selectBike, setPhase } = useSimStore();
 
   return (
-    <div className="space-y-6">
-      {/* Gritty Bay Area Craigslist Masthead */}
-      <div className="border-4 border-[#FFD700] bg-zinc-950 p-5 shadow-[6px_6px_0px_0px_#FFD700]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-zinc-800 pb-3">
-          <p className="font-mono text-xs font-bold text-purple-300">
+    <div className="space-y-5">
+      {/* Gritty Bay Area Craigslist Console Masthead */}
+      <div className="rounded-[2px] border border-cream/15 bg-[#141210] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cream/10 pb-3">
+          <p className="font-mono text-[11px] font-bold text-purple-300/90">
             sfbay.craigslist.org &gt; east bay &gt; motorcycles/scooters &gt; by
             owner
           </p>
-          <span className="border-2 border-amber-400 bg-amber-950 px-2.5 py-0.5 font-mono text-[11px] font-black uppercase text-amber-200">
-            CASH ONLY &bull; NO LOWBALLERS
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-[2px] border border-cream/15 bg-[#0A0908] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-cream/85">
+              Fleet: {save.bikes.length}/{CRAIGSLIST_LISTINGS.length + 1} Bikes
+            </span>
+            <span className="rounded-[2px] border border-amber/40 bg-amber/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-amber">
+              CASH ONLY
+            </span>
+          </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2
-              className="text-4xl tracking-wider text-[#FFD700] sm:text-5xl"
-              style={{ fontFamily: "var(--font-bangers), Bangers, cursive" }}
-            >
-              EAST BAY CRAIGSLIST FINDS
-            </h2>
-            <p className="mt-1 max-w-2xl text-sm text-zinc-300">
-              PUCH / HOBBIT / DERBI / TOMOS &mdash; &ldquo;Ran when parked,
-              probably just needs a carb clean. I know what I have.&rdquo; Every
-              find brings its own quirks to diagnose back in your garage.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setPhase("GARAGE")}
-            className="inline-flex items-center gap-2 border-2 border-zinc-500 bg-black px-4 py-2 text-xs font-black uppercase tracking-wider text-white transition-colors hover:border-[#FFD700] hover:text-[#FFD700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
-          >
-            <Wrench className="h-4 w-4" aria-hidden="true" />
-            Back to Garage
-          </button>
+        <div className="mt-4">
+          <h2 className="font-display text-4xl font-extrabold uppercase leading-none tracking-wide text-cream">
+            East Bay Classifieds
+          </h2>
+          <p className="mt-1.5 max-w-2xl text-sm text-ink-muted-dark">
+            PUCH / HOBBIT / DERBI / TOMOS — &ldquo;Ran when parked, probably
+            just needs a carb clean. I know what I have.&rdquo; Every find
+            brings its own mechanical mysteries to diagnose back in your bay.
+          </p>
         </div>
       </div>
 
       {/* Listings Grid */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {CRAIGSLIST_LISTINGS.map((listing, idx) => {
           const ownedBike = save.bikes.find(
-            (b) =>
-              b.id === listing.id ||
-              b.id === `bike-${listing.id}` ||
-              (b.make === listing.make &&
-                b.colorHex.toLowerCase() === listing.colorHex.toLowerCase()),
+            (b) => b.id === listing.id || b.id === `bike-${listing.id}`,
           );
           const repLocked = save.rep < listing.repRequired;
+          const repPct =
+            listing.repRequired > 0
+              ? Math.min(100, Math.round((save.rep / listing.repRequired) * 100))
+              : 100;
           const canAfford = save.cash >= listing.price;
           const location =
             BAY_NEIGHBORHOODS[idx % BAY_NEIGHBORHOODS.length] ?? "east bay";
+          const spec = MAKE_SPECS[listing.make];
+          const hw = LISTING_HARDWARE[listing.id] ?? {};
+          const exhaustVisual =
+            (hw.exhaust ? getPartById(hw.exhaust)?.visualTag : undefined) ??
+            "stock";
+          const cylinderVisual =
+            (hw.cylinder ? getPartById(hw.cylinder)?.visualTag : undefined) ??
+            "stock";
+          const airFilterVisual =
+            (hw["air-filter"]
+              ? getPartById(hw["air-filter"])?.visualTag
+              : undefined) ?? "stock";
 
           return (
             <article
               key={listing.id}
-              className={`flex flex-col justify-between border-4 bg-zinc-950 p-5 ${
+              className={`flex flex-col justify-between rounded-[2px] border bg-[#141210] p-5 transition-colors ${
                 ownedBike
-                  ? "border-emerald-500/80"
-                  : "border-zinc-700 shadow-[5px_5px_0px_0px_#27272A] hover:border-[#FFD700]"
+                  ? "border-emerald-500/50"
+                  : "border-cream/15 hover:border-amber/60"
               }`}
             >
               <div>
-                {/* Classic Craigslist meta row */}
-                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-zinc-400">
+                {/* Classifieds meta row */}
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-ink-muted-dark">
                   <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-[#FFD700]" aria-hidden="true" />
+                    <MapPin
+                      className="h-3.5 w-3.5 text-amber"
+                      aria-hidden="true"
+                    />
                     ({location})
                   </span>
-                  <span className="border border-zinc-700 bg-black px-2 py-0.5 font-sans text-[10px] font-black uppercase text-zinc-200">
-                    {MAKE_LABELS[listing.make]}
+                  <span className="rounded-[2px] border border-cream/15 bg-[#0A0908] px-2 py-0.5 text-[10px] font-bold uppercase text-cream/85">
+                    {spec.label}
                   </span>
+                </div>
+
+                {/* Bike Visual Preview */}
+                <div className="relative mt-3 overflow-hidden rounded-[2px] border border-cream/15 bg-[#0A0908]">
+                  <MopedPreviewSvg
+                    idPrefix={`cl-${listing.id}`}
+                    make={listing.make}
+                    colorHex={listing.colorHex}
+                    accentHex={listing.accentHex}
+                    exhaustVisual={exhaustVisual}
+                    cylinderVisual={cylinderVisual}
+                    airFilterVisual={airFilterVisual}
+                    label={`${listing.title} side profile preview`}
+                    className="h-40 w-full sm:h-44"
+                  />
+                  <div className="pointer-events-none absolute bottom-2 left-2 flex flex-wrap gap-1">
+                    {cylinderVisual !== "stock" && (
+                      <span className="rounded-[2px] border border-amber/60 bg-[#0A0908]/90 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-amber">
+                        Kitted Top End
+                      </span>
+                    )}
+                    {exhaustVisual !== "stock" && (
+                      <span className="rounded-[2px] border border-cyan-400/60 bg-[#0A0908]/90 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-cyan-300">
+                        Aftermarket Pipe
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Title + Price + Paint Swatch */}
@@ -110,7 +165,7 @@ export function CraigslistMarket() {
                   <div className="flex items-start gap-3">
                     <div
                       aria-hidden="true"
-                      className="mt-1 flex h-10 w-10 shrink-0 flex-col overflow-hidden border-2 border-white shadow-[2px_2px_0px_0px_#000]"
+                      className="mt-0.5 flex h-11 w-11 shrink-0 flex-col overflow-hidden rounded-[2px] border border-cream/40"
                     >
                       <span
                         className="h-2/3 w-full"
@@ -122,18 +177,17 @@ export function CraigslistMarket() {
                       />
                     </div>
                     <div>
-                      <h3 className="text-lg font-black leading-snug text-white">
+                      <h3 className="font-display text-2xl font-bold leading-tight text-cream">
                         {listing.title}
                       </h3>
-                      <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
-                        condition: &ldquo;ran when parked&rdquo; &bull; title:
-                        bill of sale
+                      <p className="mt-0.5 font-mono text-[10px] uppercase text-ink-muted-dark">
+                        {spec.engine} · {spec.drive} · Bill of Sale
                       </p>
                     </div>
                   </div>
 
                   <span
-                    className="shrink-0 border-2 border-[#FFD700] bg-black px-2.5 py-1 text-xl font-bold text-[#FFD700] tabular-nums"
+                    className="shrink-0 rounded-[2px] border border-amber/60 bg-[#0A0908] px-2.5 py-1 text-lg font-bold tabular-nums text-amber"
                     style={{
                       fontFamily: "var(--font-orbitron), Orbitron, monospace",
                     }}
@@ -143,67 +197,84 @@ export function CraigslistMarket() {
                 </div>
 
                 {/* Seller Blurb */}
-                <blockquote className="mt-4 border-l-4 border-[#FFD700] bg-black p-3.5 font-mono text-xs leading-relaxed text-zinc-200">
+                <blockquote className="mt-3.5 rounded-[2px] border border-cream/10 border-l-2 border-l-amber bg-[#0A0908] p-3 font-mono text-xs leading-relaxed text-cream/85">
                   &ldquo;{listing.sellerBlurb}&rdquo;
                 </blockquote>
 
-                {/* Honest Mystery Disclaimer (never spoils starterFaults!) */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
-                  <span className="inline-flex items-center gap-1.5 font-bold uppercase text-amber-300">
-                    <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-                    Bring tools &amp; a pickup
-                  </span>
-                  {listing.repRequired > 0 && (
-                    <span
-                      className={
-                        repLocked
-                          ? "font-black uppercase text-red-400"
-                          : "font-bold uppercase text-zinc-400"
-                      }
-                    >
-                      Rep Gate: {listing.repRequired}+
+                {/* Honest Mystery Tag & Rep Gate Bar (never spoils starterFaults) */}
+                <div className="mt-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-amber">
+                      <Tag className="h-3 w-3" aria-hidden="true" />
+                      Bring tools &amp; a pickup
                     </span>
+                    {listing.repRequired > 0 && (
+                      <span
+                        className={
+                          repLocked
+                            ? "font-bold text-red-400"
+                            : "text-emerald-400"
+                        }
+                      >
+                        Rep Gate: {save.rep}/{listing.repRequired}
+                      </span>
+                    )}
+                  </div>
+                  {repLocked && (
+                    <div className="h-1.5 w-full overflow-hidden rounded-[1px] bg-cream/10">
+                      <div
+                        className="h-full bg-amber/70"
+                        style={{ width: `${repPct}%` }}
+                      />
+                    </div>
                   )}
                 </div>
               </div>
 
               {/* Action CTA */}
-              <div className="mt-5 border-t-2 border-zinc-800 pt-4">
+              <div className="mt-5 border-t border-cream/10 pt-4">
                 {ownedBike ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-emerald-400">
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                       In Your Garage
                     </span>
                     <button
                       type="button"
                       onClick={() => {
+                        playUiSfx("bike-switch");
+                        triggerHaptic("tap");
                         selectBike(ownedBike.id);
                         setPhase("GARAGE");
                       }}
-                      className="border-2 border-emerald-400 bg-emerald-950/60 px-4 py-2 text-xs font-black uppercase text-emerald-200 transition-colors hover:bg-emerald-400 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[2px] border border-emerald-500/60 bg-emerald-950/50 px-3.5 py-2 font-mono text-xs font-bold uppercase text-emerald-200 transition-colors hover:bg-emerald-400 hover:text-[#0D0C0A] sm:min-h-0"
                     >
-                      Wrench on Bike &rarr;
+                      <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                      Wrench on Bike
                     </button>
                   </div>
                 ) : repLocked ? (
-                  <div className="flex items-center justify-center gap-2 border-2 border-zinc-700 bg-zinc-900 py-2.5 text-xs font-black uppercase text-zinc-400">
-                    <Lock className="h-4 w-4" aria-hidden="true" />
-                    Seller Only Sells to Riders with {listing.repRequired}+ Rep
+                  <div className="flex min-h-[42px] items-center justify-center gap-2 rounded-[2px] border border-cream/10 bg-[#0A0908] py-2.5 font-mono text-[11px] font-bold uppercase text-ink-muted-dark">
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    Seller Requires {listing.repRequired}+ Street Rep
                   </div>
                 ) : (
                   <button
                     type="button"
                     disabled={!canAfford}
-                    onClick={() => buyCraigslistBike(listing.id)}
-                    className="w-full border-4 border-[#FFD700] bg-[#FFD700] py-2.5 text-xl tracking-wider text-black shadow-[4px_4px_0px_0px_#FFF] transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-yellow-300 disabled:cursor-not-allowed disabled:border-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-500 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
-                    style={{
-                      fontFamily: "var(--font-bangers), Bangers, cursive",
+                    onClick={() => {
+                      if (buyCraigslistBike(listing.id)) {
+                        playUiSfx("buy-register");
+                        triggerHaptic("success");
+                      } else {
+                        playUiSfx("error-buzz");
+                      }
                     }}
+                    className="min-h-[44px] w-full rounded-[2px] border-2 border-amber bg-amber py-2.5 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#0D0C0A] transition-colors hover:bg-amber-bright disabled:cursor-not-allowed disabled:border-cream/10 disabled:bg-[#0A0908] disabled:text-ink-muted-dark/50"
                   >
                     {canAfford
-                      ? `MEET SELLER & BUY ($${listing.price})`
-                      : `NEED $${listing.price - save.cash} MORE CASH`}
+                      ? `Meet Seller & Buy ($${listing.price})`
+                      : `Need $${listing.price - save.cash} More Cash`}
                   </button>
                 )}
               </div>

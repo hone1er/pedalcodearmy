@@ -39,7 +39,14 @@ export type RunnerCollectibleKind = "spark-plug" | "jet" | "pipe" | "cylinder";
 export type RunnerShopKind = "treatland" | "1977-mopeds" | "myrons-mopeds";
 
 export interface RunnerZone {
-  id: "oakland-hills" | "lake-merritt" | "telegraph-ave" | "bay-bridge" | "west-oakland";
+  id:
+    | "oakland-hills"
+    | "lake-merritt"
+    | "telegraph-ave"
+    | "alameda-pier"
+    | "bay-bridge"
+    | "caldecott-tunnel"
+    | "west-oakland";
   name: string;
   subtitle: string;
   timeOfDay: "morning" | "golden" | "sunset" | "night";
@@ -116,6 +123,24 @@ export const RUNNER_ZONES: RunnerZone[] = [
     windDragMult: 1,
   },
   {
+    id: "alameda-pier",
+    name: "ALAMEDA PIER",
+    subtitle: "USS Hornet flat-out sprint",
+    timeOfDay: "golden",
+    skyTop: "#0284C7",
+    skyMid: "#38BDF8",
+    skyBottom: "#FDE68A",
+    sunColor: "#FEF08A",
+    farHill: "#1E3A5F",
+    midBuilding: "#334155",
+    accentHex: "#38BDF8",
+    isNight: false,
+    gradeMinPct: 0,
+    gradeMaxPct: 0,
+    gradeWaveM: 0,
+    windDragMult: 1.12,
+  },
+  {
     id: "bay-bridge",
     name: "BAY BRIDGE",
     subtitle: "Midnight two-stroke run",
@@ -132,6 +157,24 @@ export const RUNNER_ZONES: RunnerZone[] = [
     gradeMaxPct: 1,
     gradeWaveM: 0,
     windDragMult: 1.28,
+  },
+  {
+    id: "caldecott-tunnel",
+    name: "CALDECOTT TUNNEL",
+    subtitle: "Sodium-vapor echo blast",
+    timeOfDay: "night",
+    skyTop: "#09090B",
+    skyMid: "#1C1917",
+    skyBottom: "#451A03",
+    sunColor: "#F59E0B",
+    farHill: "#18181B",
+    midBuilding: "#27272A",
+    accentHex: "#F59E0B",
+    isNight: true,
+    gradeMinPct: 0.5,
+    gradeMaxPct: 2,
+    gradeWaveM: 180,
+    windDragMult: 0.9,
   },
   {
     id: "west-oakland",

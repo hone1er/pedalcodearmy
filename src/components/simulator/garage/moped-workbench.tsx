@@ -20,6 +20,7 @@ import type {
 } from "@/lib/simulator/contract";
 import { getToolById } from "@/lib/simulator/diagnostics/tools";
 import { getPartById } from "@/lib/simulator/economy/catalog";
+import { BikeFrameGeometry } from "../shared/bike-frame-svg";
 
 export interface MopedWorkbenchProps {
   bike: OwnedBike;
@@ -81,408 +82,7 @@ function getHotspotsForMake(make: SimBikeMake): HotspotMeta[] {
   });
 }
 
-function BikeFrameGeometry({
-  make,
-  colorHex,
-  accentHex,
-}: {
-  make: SimBikeMake;
-  colorHex: string;
-  accentHex: string;
-}) {
-  if (make === "honda-hobbit") {
-    // Authentic Honda Hobbit PA50 (from stable photos: yellowhobbit.jpeg, redhobbit.jpeg, milisMopeds/hobbit.JPG):
-    // Deep open step-through U-frame, signature white/cream front downtube leg-shield & footboard,
-    // long silver horizontal vented variator swingarm cover, sloped high-back solo saddle,
-    // chrome wrap-around rear rack, and painted hooded rectangular retro headlight.
-    return (
-      <g>
-        {/* Curved painted rear fender & taillight */}
-        <path
-          d="M 102 312 Q 154 232 248 256"
-          fill="none"
-          stroke={colorHex}
-          strokeWidth="12"
-          strokeLinecap="round"
-        />
-        <rect x="92" y="258" width="20" height="18" rx="3" fill="#DC2626" stroke="#18181B" strokeWidth="2.5" />
-        {/* Signature wrap-around chrome rear luggage rack */}
-        <path
-          d="M 106 226 L 234 226 M 126 226 L 106 272 L 194 276 L 222 226"
-          fill="none"
-          stroke="#E4E4E7"
-          strokeWidth="4.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {/* Chunky shrouded Honda Hobbit rear shocks (cream/silver upper covers) */}
-        <line x1="170" y1="326" x2="226" y2="232" stroke="#D4D4D8" strokeWidth="7" strokeLinecap="round" />
-        <line x1="196" y1="282" x2="224" y2="235" stroke="#F4F4F5" strokeWidth="13" strokeLinecap="round" />
-        <line x1="196" y1="282" x2="224" y2="235" stroke="#18181B" strokeWidth="2" />
-        {/* Iconic long silver vented horizontal PA50 variator / belt-drive swingarm housing */}
-        <path
-          d="M 150 322 Q 150 304 176 304 L 364 314 Q 382 318 382 336 Q 382 354 360 356 L 176 360 Q 150 358 150 338 Z"
-          fill="#A1A1AA"
-          stroke="#18181B"
-          strokeWidth="3.5"
-        />
-        {/* Variator cooling louvers & rear clutch housing */}
-        {[236, 250, 264, 278, 292, 306].map((vx) => (
-          <line key={vx} x1={vx} y1="324" x2={vx} y2="344" stroke="#3F3F46" strokeWidth="3" strokeLinecap="round" />
-        ))}
-        <circle cx="178" cy="333" r="18" fill="#71717A" stroke="#18181B" strokeWidth="2.5" />
-        <circle cx="352" cy="335" r="14" fill="#52525B" stroke="#18181B" strokeWidth="2.5" />
-        {/* Rear painted U-frame sweep up to seat/subframe */}
-        <path
-          d="M 224 226 L 266 226 L 306 286 Q 320 304 352 304 L 424 304 L 542 170 L 528 154 L 414 282 L 346 282 Q 326 282 316 266 L 274 222 L 224 222 Z"
-          fill={colorHex}
-          stroke="#18181B"
-          strokeWidth="3.5"
-          strokeLinejoin="round"
-        />
-        {/* Signature WHITE / CREAM plastic Hobbit downtube leg-shield & flat footboard */}
-        <path
-          d="M 326 290 L 424 290 L 528 176 L 544 190 L 434 310 L 326 310 Z"
-          fill="#FAFAF9"
-          stroke="#18181B"
-          strokeWidth="3.5"
-          strokeLinejoin="round"
-        />
-        {/* Subtle HONDA downtube stripe */}
-        <path d="M 438 280 L 516 196" stroke="#18181B" strokeWidth="5" strokeLinecap="round" opacity="0.7" />
-        <rect x="336" y="295" width="84" height="6" rx="2" fill="#D4D4D8" />
-        {/* Signature Hobbit sloped chunky black solo saddle (higher at rear, sloped forward) */}
-        <path
-          d="M 198 186 Q 222 178 242 192 L 310 202 Q 318 208 310 226 L 200 226 Q 192 212 198 186 Z"
-          fill="#18181B"
-          stroke="#52525B"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        {/* Painted Hobbit front forks & front fender */}
-        <line x1="542" y1="150" x2="624" y2="336" stroke="#E4E4E7" strokeWidth="9" strokeLinecap="round" />
-        <line x1="544" y1="156" x2="588" y2="256" stroke={colorHex} strokeWidth="14" strokeLinecap="round" />
-        {/* Front rectangular Honda horn/emblem plate on fork crown */}
-        <rect x="546" y="168" width="18" height="30" rx="3" fill={colorHex} stroke="#18181B" strokeWidth="2.5" />
-        <line x1="550" y1="180" x2="560" y2="180" stroke="#18181B" strokeWidth="2" />
-        <line x1="550" y1="186" x2="560" y2="186" stroke="#18181B" strokeWidth="2" />
-        {/* Front fender */}
-        <path
-          d="M 556 278 Q 624 238 686 286"
-          fill="none"
-          stroke={colorHex}
-          strokeWidth="10"
-          strokeLinecap="round"
-        />
-        {/* Tall swept chrome cruiser handlebars */}
-        <path
-          d="M 542 150 L 520 84 L 474 88"
-          fill="none"
-          stroke="#E4E4E7"
-          strokeWidth="7.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <rect x="458" y="81" width="28" height="13" rx="6" fill="#18181B" stroke="#71717A" strokeWidth="2" />
-        {/* Iconic body-color hooded rectangular retro Hobbit headlight */}
-        <path
-          d="M 552 132 L 588 136 L 592 164 L 552 166 Z"
-          fill={colorHex}
-          stroke="#18181B"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        <rect x="582" y="139" width="11" height="22" rx="2" fill="#FEF08A" stroke="#18181B" strokeWidth="2" />
-        {/* Amber front turn indicator */}
-        <circle cx="562" cy="176" r="6" fill="#F59E0B" stroke="#18181B" strokeWidth="2" />
-      </g>
-    );
-  }
 
-  if (make === "derbi-variant") {
-    // Authentic Derbi Variant SL (from stable photos: whitederbisl.jpeg & blackderbisl.jpeg):
-    // Deep low step-through pressed-steel monocoque — NO top tank, NO fairing!
-    // Boxy trapezoidal rear under-seat body/tank enclosure with "DERBI SL" crest,
-    // long flat black bench seat sitting flush on top, flat horizontal lower spine ("DERBI")
-    // curving cleanly up a steep ribbed diagonal front downtube, black fork gaiter boots,
-    // low swept bars, and classic round chrome headlight!
-    return (
-      <g>
-        {/* Rear curved body-color fender & boxy red taillight */}
-        <path
-          d="M 96 314 Q 146 232 238 248"
-          fill="none"
-          stroke={colorHex}
-          strokeWidth="12"
-          strokeLinecap="round"
-        />
-        <rect x="94" y="246" width="22" height="26" rx="3" fill="#DC2626" stroke="#18181B" strokeWidth="2.5" />
-        {/* Rear swingarm */}
-        <path d="M 164 336 L 348 334" stroke="#27272A" strokeWidth="12" strokeLinecap="round" />
-        {/* Dual angled silver coil shocks */}
-        <line x1="170" y1="324" x2="224" y2="238" stroke="#D4D4D8" strokeWidth="7" strokeLinecap="round" />
-        <line x1="178" y1="312" x2="216" y2="250" stroke="#18181B" strokeWidth="9.5" strokeDasharray="4 4" />
-        {/* Iconic Derbi Variant SL deep step-through monocoque + boxy trapezoidal rear tank body */}
-        <path
-          d="M 200 226 L 336 226 L 368 292 L 454 292 Q 480 292 496 266 L 542 156 L 560 166 L 512 280 Q 492 316 454 316 L 266 316 L 246 296 L 210 248 Z"
-          fill={colorHex}
-          stroke="#18181B"
-          strokeWidth="4"
-          strokeLinejoin="round"
-        />
-        {/* Stamped parallel ribs along the steep diagonal downtube & lower rail */}
-        <path
-          d="M 358 302 L 456 302 Q 484 302 500 274 L 546 168"
-          fill="none"
-          stroke={accentHex}
-          strokeWidth="4"
-          strokeLinecap="round"
-          opacity="0.85"
-        />
-        {/* Signature DERBI SL laurel crest badge on the boxy rear enclosure */}
-        <circle cx="292" cy="264" r="14" fill="none" stroke={accentHex} strokeWidth="2.5" opacity="0.9" />
-        <text
-          x="292"
-          y="268"
-          textAnchor="middle"
-          fill={accentHex}
-          fontSize="11"
-          fontWeight="900"
-          fontFamily="sans-serif"
-        >
-          SL
-        </text>
-        {/* Lower rail DERBI bar stripe */}
-        <rect x="292" y="298" width="56" height="8" rx="2" fill="#18181B" />
-        {/* Long flat black Derbi Variant bench seat sitting flush on boxy rear body */}
-        <path
-          d="M 184 202 Q 198 192 222 198 L 344 202 Q 350 206 346 226 L 194 226 Q 180 220 184 202 Z"
-          fill="#18181B"
-          stroke="#52525B"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        {/* Front telescopic fork with signature BLACK FORK GAITERS */}
-        <line x1="546" y1="150" x2="624" y2="336" stroke="#E4E4E7" strokeWidth="9" strokeLinecap="round" />
-        <line x1="556" y1="176" x2="594" y2="266" stroke="#18181B" strokeWidth="16" strokeLinecap="round" />
-        {/* Fork gaiter accordion ribs */}
-        <line x1="558" y1="184" x2="592" y2="262" stroke="#3F3F46" strokeWidth="14" strokeDasharray="4 4" />
-        {/* Amber side fork reflector */}
-        <rect x="548" y="176" width="8" height="20" rx="2" fill="#F59E0B" stroke="#18181B" strokeWidth="1.5" />
-        {/* Curved body-color front fender & silver stay */}
-        <path
-          d="M 556 278 Q 624 238 686 286"
-          fill="none"
-          stroke={colorHex}
-          strokeWidth="10"
-          strokeLinecap="round"
-        />
-        <line x1="572" y1="286" x2="624" y2="336" stroke="#D4D4D8" strokeWidth="3" />
-        {/* Low-swept black handlebars */}
-        <path
-          d="M 544 150 L 520 116 L 466 122"
-          fill="none"
-          stroke="#27272A"
-          strokeWidth="7.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <rect x="452" y="115" width="28" height="13" rx="6" fill="#18181B" stroke="#71717A" strokeWidth="2" />
-        {/* Classic round chrome headlight (NO fairing on Variant SL!) */}
-        <circle cx="574" cy="152" r="18" fill="#D4D4D8" stroke="#18181B" strokeWidth="3" />
-        <path d="M 584 137 A 16 16 0 0 1 584 167 Z" fill="#FEF08A" />
-      </g>
-    );
-  }
-
-  if (make === "tomos-a35") {
-    // Authentic Tomos A35 (from stable photo: milisMopeds/tomos.JPG):
-    // Chunky straight box-section diagonal fuel-tank backbone, sleek horizontal rear side-panel body skirt,
-    // angled seat tower with sculpted black saddle, rear rack, rubber fork gaiters,
-    // AND signature swept aerodynamic Tomos A35 front headlight cowling!
-    return (
-      <g>
-        {/* Rear curved fender & chrome rear rack */}
-        <path
-          d="M 102 308 Q 158 232 248 256"
-          fill="none"
-          stroke={colorHex}
-          strokeWidth="11"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 110 238 L 216 238 L 204 264 L 124 264"
-          fill="none"
-          stroke="#D4D4D8"
-          strokeWidth="4.5"
-          strokeLinejoin="round"
-        />
-        <rect x="96" y="256" width="18" height="18" rx="3" fill="#DC2626" stroke="#18181B" strokeWidth="2" />
-        {/* Boxy rear swingarm & angled silver coil shocks */}
-        <path d="M 164 336 L 354 334" stroke="#A1A1AA" strokeWidth="12" strokeLinecap="round" />
-        <line x1="170" y1="324" x2="246" y2="238" stroke="#E4E4E7" strokeWidth="7" strokeLinecap="round" />
-        <line x1="180" y1="312" x2="236" y2="250" stroke="#18181B" strokeWidth="9" strokeDasharray="4 4" />
-        {/* Angled seat-post tower */}
-        <path
-          d="M 264 232 L 294 232 L 330 292 L 298 292 Z"
-          fill={colorHex}
-          stroke="#18181B"
-          strokeWidth="3.5"
-          strokeLinejoin="round"
-        />
-        {/* Iconic Tomos A35 straight box-section diagonal fuel-tank backbone */}
-        <path
-          d="M 382 288 L 530 156 L 552 178 L 414 312 L 218 308 L 212 282 L 382 286 Z"
-          fill={colorHex}
-          stroke="#18181B"
-          strokeWidth="4"
-          strokeLinejoin="round"
-        />
-        {/* Horizontal A35 side-cover trim & chrome gas cap near top of tank */}
-        <rect x="234" y="290" width="146" height="8" rx="2" fill={accentHex} opacity="0.85" />
-        <circle cx="516" cy="168" r="7" fill="#E4E4E7" stroke="#18181B" strokeWidth="2.5" />
-        {/* Sculpted black Tomos moped saddle */}
-        <path
-          d="M 206 202 Q 258 190 318 204 L 310 234 L 210 232 Z"
-          fill="#18181B"
-          stroke="#52525B"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        {/* Front telescopic forks with accordion rubber gaiters */}
-        <line x1="546" y1="150" x2="624" y2="336" stroke="#E4E4E7" strokeWidth="9.5" strokeLinecap="round" />
-        <line x1="564" y1="194" x2="588" y2="250" stroke="#18181B" strokeWidth="15" strokeLinecap="round" />
-        <line x1="566" y1="198" x2="586" y2="246" stroke="#52525B" strokeWidth="13" strokeDasharray="3 3" />
-        {/* Body-color front fender & silver stay */}
-        <path
-          d="M 556 276 Q 624 236 686 284"
-          fill="none"
-          stroke={colorHex}
-          strokeWidth="10"
-          strokeLinecap="round"
-        />
-        <line x1="572" y1="286" x2="624" y2="336" stroke="#D4D4D8" strokeWidth="3" />
-        {/* Handlebars */}
-        <path
-          d="M 544 150 L 524 98 L 484 100"
-          fill="none"
-          stroke="#27272A"
-          strokeWidth="7.5"
-          strokeLinecap="round"
-        />
-        <rect x="466" y="93" width="28" height="13" rx="6" fill="#18181B" stroke="#71717A" strokeWidth="2" />
-        {/* Signature Tomos A35 aerodynamic curved front headlight fairing / cowl */}
-        <path
-          d="M 538 106 Q 584 120 594 176 L 556 184 L 542 152 Z"
-          fill={colorHex}
-          stroke="#18181B"
-          strokeWidth="3.5"
-          strokeLinejoin="round"
-        />
-        <polygon points="582,146 593,149 590,174 580,173" fill="#FEF08A" stroke="#18181B" strokeWidth="1.5" />
-        {/* Amber front blinker */}
-        <rect x="562" y="160" width="12" height="8" rx="2" fill="#F59E0B" stroke="#18181B" strokeWidth="1.5" />
-      </g>
-    );
-  }
-
-  // Authentic Puch Maxi (from stable photo: honesMopeds/maxi.JPG — Little Yellow Maxi!):
-  // Stamped sheet-metal step-through monocoque with straight ~38° diagonal fuel tank ("PUCH"),
-  // low flat step-through pan with signature chrome side trim rail, chunky flat-top rectangular
-  // buddy saddle mounted low & snug on the frame tower, chrome wire rear rack, contrast black
-  // front fender, black dual coil shocks, and classic round black headlight + speedo pod!
-  return (
-    <g>
-      {/* Stamped body-color rear fender + boxy black/red taillight */}
-      <path
-        d="M 96 312 Q 148 228 248 250"
-        fill="none"
-        stroke={colorHex}
-        strokeWidth="13"
-        strokeLinecap="round"
-      />
-      <polygon points="94,252 118,248 116,272 90,268" fill="#18181B" stroke="#18181B" strokeWidth="2" />
-      <rect x="92" y="253" width="8" height="14" rx="1" fill="#DC2626" />
-      {/* Chrome tubular rear luggage rack flush behind seat */}
-      <path
-        d="M 104 226 L 204 226 M 114 226 L 128 256 L 194 256 L 200 226"
-        fill="none"
-        stroke="#E4E4E7"
-        strokeWidth="4.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Rear swingarm stays */}
-      <path d="M 164 336 L 348 334" stroke={colorHex} strokeWidth="11" strokeLinecap="round" />
-      {/* Black dual coil rear shocks */}
-      <line x1="168" y1="326" x2="228" y2="238" stroke="#27272A" strokeWidth="7" strokeLinecap="round" />
-      <line x1="176" y1="314" x2="220" y2="250" stroke="#18181B" strokeWidth="10" strokeDasharray="4 4" />
-      {/* Iconic Puch Maxi stamped step-through monocoque + diagonal fuel tank */}
-      <path
-        d="M 218 232 L 294 232 L 320 288 L 404 288 L 534 156 L 552 186 L 424 318 L 284 318 L 214 252 Z"
-        fill={colorHex}
-        stroke="#18181B"
-        strokeWidth="4"
-        strokeLinejoin="round"
-      />
-      {/* Signature chrome side trim rail curving along rear tower & lower step-through */}
-      <path
-        d="M 224 248 L 284 304 L 408 304"
-        fill="none"
-        stroke="#F4F4F5"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Iconic black PUCH diagonal tank badge & round chrome gas cap */}
-      <path d="M 432 268 L 516 188 L 525 198 L 441 278 Z" fill="#18181B" />
-      <circle cx="514" cy="170" r="8" fill="#E4E4E7" stroke="#18181B" strokeWidth="2.5" />
-      {/* Chunky low-mounted flat-top Puch rectangular buddy saddle (taller rear lip) */}
-      <path
-        d="M 196 196 Q 214 188 232 198 L 326 202 Q 332 212 322 232 L 200 232 Q 190 218 196 196 Z"
-        fill="#18181B"
-        stroke="#52525B"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      {/* Body-color upper fork tubes + chrome lower sliders */}
-      <line x1="546" y1="150" x2="624" y2="336" stroke="#E4E4E7" strokeWidth="9.5" strokeLinecap="round" />
-      <line x1="548" y1="158" x2="588" y2="254" stroke={colorHex} strokeWidth="14" strokeLinecap="round" />
-      {/* Amber fork reflector */}
-      <rect x="556" y="176" width="12" height="16" rx="2" fill="#F59E0B" stroke="#18181B" strokeWidth="1.5" />
-      {/* Signature contrast BLACK front fender + thin silver stay rod */}
-      <path
-        d="M 556 276 Q 624 236 686 286"
-        fill="none"
-        stroke="#18181B"
-        strokeWidth="12"
-        strokeLinecap="round"
-      />
-      <path
-        d="M 556 276 Q 624 236 686 286"
-        fill="none"
-        stroke="#3F3F46"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <line x1="572" y1="288" x2="624" y2="336" stroke="#D4D4D8" strokeWidth="3" />
-      {/* High-rise swept chrome handlebars */}
-      <path
-        d="M 544 150 L 520 82 L 474 86"
-        fill="none"
-        stroke="#E4E4E7"
-        strokeWidth="8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect x="458" y="79" width="28" height="13" rx="6" fill="#18181B" stroke="#71717A" strokeWidth="2" />
-      {/* Speedo pod + classic round black headlight bucket with chrome bezel */}
-      <rect x="546" y="128" width="22" height="14" rx="4" fill="#18181B" stroke="#A1A1AA" strokeWidth="2" />
-      <circle cx="574" cy="154" r="18" fill="#18181B" stroke="#E4E4E7" strokeWidth="3.5" />
-      <path d="M 584 139 A 16 16 0 0 1 584 169 Z" fill="#FEF08A" />
-    </g>
-  );
-}
 
 function getFuelLineGeometry(make: SimBikeMake): {
   pathD: string;
@@ -573,28 +173,22 @@ export function MopedWorkbench({
   return (
     <section
       aria-label="Interactive moped workbench"
-      className="border-4 border-[#FFD700] bg-zinc-950 shadow-[6px_6px_0px_0px_#FFD700]"
+      className="bg-[#141210]"
     >
       {/* Workbench Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-800 bg-black px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cream/10 bg-[#100E0C] px-3.5 py-2.5">
         <div className="flex items-center gap-2.5">
           <span
-            className="h-3.5 w-3.5 shrink-0 border-2 border-white"
+            className="h-3.5 w-3.5 shrink-0 rounded-[2px] border border-cream/50"
             style={{ backgroundColor: bike.colorHex }}
             aria-hidden="true"
           />
           <div>
-            <h2
-              className="text-base font-bold uppercase tracking-wider text-[#FFD700]"
-              style={{
-                fontFamily: "var(--font-russo-one), 'Russo One', sans-serif",
-              }}
-            >
+            <h2 className="font-display text-lg font-extrabold uppercase leading-tight tracking-wide text-cream">
               {bike.nickname}
             </h2>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
-              {MAKE_LABELS[bike.make]} &bull;{" "}
-              {(bike.odometerM / 1609.34).toFixed(1)} MI ON ODO
+            <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted-dark">
+              {MAKE_LABELS[bike.make]} · {(bike.odometerM / 1609.34).toFixed(1)} MI ODO
             </p>
           </div>
         </div>
@@ -602,40 +196,40 @@ export function MopedWorkbench({
         {/* Observable Status Chips (zero internal fault IDs!) */}
         <div className="flex flex-wrap items-center gap-1.5">
           {bike.tuning.killSwitchOn ? (
-            <span className="inline-flex items-center gap-1 border-2 border-red-500 bg-red-950 px-2 py-0.5 text-[11px] font-black uppercase text-red-200">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-red-500/70 bg-red-950/60 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-red-200">
               <PowerOff className="h-3 w-3" aria-hidden="true" />
-              Kill Switch: OFF (KILLED)
+              Kill: OFF
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 border-2 border-emerald-500/70 bg-emerald-950/60 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-200">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-emerald-500/50 bg-emerald-950/40 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
               <Power className="h-3 w-3" aria-hidden="true" />
-              Kill Switch: RUN
+              Kill: RUN
             </span>
           )}
           {!bike.tuning.hasPremixOil && (
-            <span className="inline-flex items-center gap-1 border-2 border-red-500 bg-red-950 px-2 py-0.5 text-[11px] font-black uppercase text-red-200">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-red-500/70 bg-red-950/60 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-red-200">
               <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-              No Premix Oil
+              No 2T Oil
             </span>
           )}
           {garageFuelDrip && (
-            <span className="inline-flex items-center gap-1 border-2 border-amber-400 bg-amber-950 px-2 py-0.5 text-[11px] font-black uppercase text-amber-200">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber/70 bg-amber/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-amber">
               <Droplets className="h-3 w-3" aria-hidden="true" />
-              Fuel Drip!
+              Fuel Drip
             </span>
           )}
           {bikeVerdict === "acting-up" ? (
-            <span className="inline-flex items-center gap-1 border-2 border-orange-500 bg-red-950/70 px-2 py-0.5 text-[11px] font-black uppercase text-orange-200">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-orange-500/60 bg-orange-950/50 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-orange-200">
               <Wrench className="h-3 w-3" aria-hidden="true" />
-              ACTING UP
+              Acting Up
             </span>
           ) : bikeVerdict === "ran-clean" ? (
-            <span className="inline-flex items-center gap-1 border-2 border-emerald-400 bg-emerald-950 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-200">
-              RAN CLEAN
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-emerald-500/50 bg-emerald-950/40 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
+              Ran Clean
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 border-2 border-amber-400/70 bg-amber-950/40 px-2 py-0.5 text-[11px] font-black uppercase text-amber-200">
-              UNTESTED — TAKE A RIDE
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-cyan-500/40 bg-cyan-950/30 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-cyan-200">
+              Untested
             </span>
           )}
         </div>
@@ -659,13 +253,13 @@ export function MopedWorkbench({
               <path
                 d="M 32 0 L 0 0 0 32"
                 fill="none"
-                stroke="#1E293B"
+                stroke="#242019"
                 strokeWidth="1"
               />
             </pattern>
             <radialGradient id="floor-glow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#FFD700" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#FFD700" stopOpacity="0" />
+              <stop offset="0%" stopColor="#E09F1F" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#E09F1F" stopOpacity="0" />
             </radialGradient>
             <linearGradient id="chrome-pipe" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#F4F4F5" />
@@ -1234,31 +828,42 @@ export function MopedWorkbench({
         })}
       </div>
 
-      {/* Quick Accessible Hotspot Strip (great for mobile & keyboard users) */}
-      <div className="border-t-2 border-zinc-800 bg-black px-3 py-2.5">
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+      {/* Quick Accessible Hotspot Strip (scrollable touch pills on mobile, wrapped on desktop) */}
+      <div className="border-t border-cream/10 bg-[#0D0C0A] px-3 py-2.5">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted-dark">
           <span>
-            Active Tool:{" "}
-            <strong className="text-[#FFD700]">
+            Tool:{" "}
+            <strong className="text-amber">
               {activeToolSpec?.name ?? selectedTool}
             </strong>
           </span>
-          <span>Click any glowing gold pin or tap a part below</span>
+          <span className="hidden sm:inline">
+            Tap a glowing pin or choose a component
+          </span>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {hotspots.map((spot) => {
             const isValid = validHotspots.has(spot.id);
+            const isLast = lastHotspot === spot.id;
             return (
               <button
                 key={spot.id}
                 type="button"
                 onClick={() => onHotspotClick(spot.id)}
-                className={`min-h-[38px] border-2 px-2.5 py-1.5 text-xs font-black uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700] sm:min-h-0 sm:px-2 sm:py-1 sm:text-[11px] ${
-                  isValid
-                    ? "border-[#FFD700] bg-[#FFD700]/15 text-[#FFD700] hover:bg-[#FFD700] hover:text-black"
-                    : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-white"
+                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide transition-colors sm:min-h-0 sm:px-2 sm:py-1 sm:text-[10px] ${
+                  isLast
+                    ? "border-cyan-400 bg-cyan-950/60 text-cyan-200"
+                    : isValid
+                      ? "border-amber/70 bg-amber/15 text-amber hover:bg-amber hover:text-[#0D0C0A]"
+                      : "border-cream/10 bg-[#141210] text-ink-muted-dark hover:border-cream/30 hover:text-cream"
                 }`}
               >
+                {isValid && (
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${isLast ? "bg-cyan-400" : "bg-amber"}`}
+                  />
+                )}
                 {spot.short}
               </button>
             );

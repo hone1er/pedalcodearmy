@@ -1,7 +1,11 @@
 // Neo-brutalist Canvas 2D 3-Lane East Bay Street Runner renderer.
 // Visually cohesive with Ran When Parked's graphic-novel Oakland aesthetic.
 
-import type { SimBikeMake, SmokeTint } from "../contract";
+import type { SmokeTint } from "../contract";
+import {
+  drawSharedMopedCanvas,
+  drawSharedRiderFigure,
+} from "../render/shared-bike-canvas";
 import {
   RUNNER_ZONES,
   type RunnerCollectibleKind,
@@ -462,8 +466,16 @@ export class RunnerRenderer {
         this.drawTelegraphAveSkyline(ctx, w, horizonY, palette, distanceM, elapsedSec);
         break;
       }
+      case "alameda-pier": {
+        this.drawAlamedaPierSkyline(ctx, w, horizonY, distanceM, elapsedSec);
+        break;
+      }
       case "bay-bridge": {
         this.drawBayBridgeSkyline(ctx, w, horizonY, palette, distanceM, elapsedSec);
+        break;
+      }
+      case "caldecott-tunnel": {
+        this.drawCaldecottTunnelSkyline(ctx, w, horizonY, distanceM, elapsedSec);
         break;
       }
       case "west-oakland": {
@@ -888,6 +900,117 @@ export class RunnerRenderer {
       // Water reflection
       ctx.fillStyle = "rgba(147, 197, 253, 0.25)";
       ctx.fillRect(lx - 2, deckY + 6, 4, 8);
+    }
+  }
+
+  private drawAlamedaPierSkyline(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    horizonY: number,
+    distanceM: number,
+    elapsedSec: number,
+  ): void {
+    const bayH = 26;
+    const waterTop = horizonY - bayH;
+    const waterGrad = ctx.createLinearGradient(0, waterTop, 0, horizonY);
+    waterGrad.addColorStop(0, "#0369A1");
+    waterGrad.addColorStop(1, "#0C4A6E");
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(-50, waterTop, w + 100, bayH + 4);
+
+    const tile = 780;
+    const scroll = (distanceM * 3.2) % tile;
+    for (let base = -scroll; base < w + tile; base += tile) {
+      const cx = base + 220;
+      ctx.fillStyle = "#334155";
+      ctx.strokeStyle = "#09090B";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, waterTop + 2);
+      ctx.lineTo(cx + 18, waterTop - 22);
+      ctx.lineTo(cx + 210, waterTop - 22);
+      ctx.lineTo(cx + 228, waterTop + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#64748B";
+      ctx.fillRect(cx + 8, waterTop - 26, 208, 5);
+      ctx.strokeRect(cx + 8, waterTop - 26, 208, 5);
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(cx + 112, waterTop - 58, 36, 32);
+      ctx.strokeRect(cx + 112, waterTop - 58, 36, 32);
+      ctx.fillStyle = "#FACC15";
+      ctx.font = `900 9px ${this.fontRusso}`;
+      ctx.textAlign = "center";
+      ctx.fillText("12", cx + 130, waterTop - 40);
+      ctx.strokeStyle = "#94A3B8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + 130, waterTop - 58);
+      ctx.lineTo(cx + 130, waterTop - 84);
+      ctx.moveTo(cx + 120, waterTop - 72);
+      ctx.lineTo(cx + 140, waterTop - 72);
+      ctx.stroke();
+
+      const hx = base + 560;
+      ctx.fillStyle = "#475569";
+      ctx.strokeStyle = "#09090B";
+      ctx.beginPath();
+      ctx.moveTo(hx, waterTop + 2);
+      ctx.lineTo(hx, waterTop - 26);
+      ctx.quadraticCurveTo(hx + 52, waterTop - 48, hx + 104, waterTop - 26);
+      ctx.lineTo(hx + 104, waterTop + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < 8; i++) {
+      const gx = (((i * 119 - distanceM * 5) % w) + w) % w;
+      const gy = waterTop + 6 + (i % 3) * 6;
+      const alpha = 0.25 + 0.25 * Math.sin(elapsedSec * 5 + i);
+      ctx.fillStyle = `rgba(254, 240, 138, ${alpha})`;
+      ctx.fillRect(gx, gy, 24, 2);
+    }
+
+    this.drawPalmTrees(ctx, w, horizonY, distanceM);
+  }
+
+  private drawCaldecottTunnelSkyline(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    horizonY: number,
+    distanceM: number,
+    elapsedSec: number,
+  ): void {
+    ctx.fillStyle = "#18181B";
+    ctx.fillRect(-50, 0, w + 100, horizonY + 4);
+    ctx.fillStyle = "#27272A";
+    ctx.fillRect(-50, horizonY - 46, w + 100, 46);
+    ctx.strokeStyle = "#E09F1F";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-50, horizonY - 46);
+    ctx.lineTo(w + 50, horizonY - 46);
+    ctx.stroke();
+
+    const ribStep = 140;
+    const scroll = (distanceM * 11) % ribStep;
+    for (let rx = -scroll; rx < w + ribStep; rx += ribStep) {
+      ctx.fillStyle = "#09090B";
+      ctx.fillRect(rx, 0, 14, horizonY);
+      const lampX = rx + ribStep * 0.5;
+      const flicker = 0.88 + 0.12 * Math.sin(elapsedSec * 12 + rx * 0.1);
+      const cone = ctx.createRadialGradient(lampX, 18, 4, lampX, 24, 90);
+      cone.addColorStop(0, `rgba(251, 191, 36, ${0.42 * flicker})`);
+      cone.addColorStop(1, "rgba(251, 191, 36, 0)");
+      ctx.fillStyle = cone;
+      ctx.fillRect(lampX - 90, 0, 180, horizonY);
+      ctx.fillStyle = "#FEF08A";
+      ctx.fillRect(lampX - 18, 8, 36, 7);
+      ctx.strokeStyle = "#09090B";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(lampX - 18, 8, 36, 7);
     }
   }
 
@@ -1812,81 +1935,29 @@ export class RunnerRenderer {
       ctx.fill();
     }
 
-    // Wheels
-    this.drawWheel(ctx, -24, -12, 13, this.wheelAngle);
-    this.drawWheel(ctx, 26, -12, 13, this.wheelAngle);
-
-    // Frame by make (all 4 Stable-accurate silhouettes preserved)
-    this.drawFrame(
-      ctx,
-      state.bike.make,
-      state.bike.colorHex,
-      state.bike.accentHex,
-      isNight && !isCrashed,
-    );
-
-    // Cylinder (glows orange-red if overheating or seized!)
-    ctx.save();
-    ctx.translate(4, -22 + vib);
-    const hot = eng.chtC > 185 || isSeized;
-    ctx.fillStyle = hot ? "#EA580C" : p.cylinderVisual === "stock" ? "#71717A" : "#D4D4D8";
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2;
-    ctx.fillRect(-6, -6, p.cylinderVisual === "stock" ? 11 : 15, 11);
-    ctx.strokeRect(-6, -6, p.cylinderVisual === "stock" ? 11 : 15, 11);
-    ctx.restore();
-
-    // Exhaust
-    ctx.save();
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2;
-    if (p.exhaustVisual === "stock") {
-      ctx.fillStyle = "#3F3F46";
-      ctx.fillRect(-36, -14, 40, 5);
-      ctx.strokeRect(-36, -14, 40, 5);
-    } else {
-      ctx.fillStyle = p.exhaustVisual === "race" ? "#27272A" : "#D4D4D8";
-      ctx.beginPath();
-      ctx.moveTo(6, -16);
-      ctx.lineTo(-18, -9);
-      ctx.lineTo(-34, -16);
-      ctx.lineTo(-18, -18);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = p.exhaustVisual === "race" ? "#FFD700" : "#52525B";
-      ctx.fillRect(-44, -21, 12, 5);
-      ctx.strokeRect(-44, -21, 12, 5);
-    }
-    ctx.restore();
-
-    // Rider (stays on bike unless crashed -> tumbles forward in a comic arc outside bike roll!)
-    if (!isCrashed) {
-      this.drawRiderFigure(ctx, false);
-    }
-
-    // High-contrast heat shimmer when hot
-    if (eng.chtC > 180 && !isCrashed) {
-      ctx.save();
-      for (let i = 0; i < 3; i++) {
-        const sx = 2 + i * 5;
-        const phase = state.elapsedSec * 9 + i * 2;
-        ctx.strokeStyle = "rgba(9, 9, 11, 0.7)";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(sx, -32);
-        ctx.quadraticCurveTo(sx + Math.sin(phase) * 4, -40, sx - Math.sin(phase) * 3, -49);
-        ctx.stroke();
-        ctx.strokeStyle = eng.chtC > 210 ? "#EF4444" : "#F97316";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+    // Single-source-of-truth Tuning Rides moped + rider scaled cleanly for 3-lane runner
+    drawSharedMopedCanvas(ctx, {
+      make: state.bike.make,
+      colorHex: state.bike.colorHex,
+      accentHex: state.bike.accentHex,
+      cylinderVisual: p.cylinderVisual,
+      exhaustVisual: p.exhaustVisual,
+      airFilterVisual: p.airFilterVisual,
+      wheelAngle: this.wheelAngle,
+      isNight: isNight && !isCrashed,
+      scale: 0.78,
+      engineVib: vib,
+      chtC: isSeized ? 235 : eng.chtC,
+      showHeatShimmer: !isCrashed,
+      elapsedSec: state.elapsedSec,
+      drawShadow: false,
+      hideRider: isCrashed,
+      tuck: state.turboSec > 0,
+    });
 
     ctx.restore(); // end bike transform
 
-    // Tumbling rider during crashed wipeout beat
+    // Tumbling rider during crashed wipeout beat (reusing shared rider figure)
     if (isCrashed) {
       const arcX = tumbleT * 74;
       const arcY = -Math.sin(tumbleT * Math.PI) * 44 + tumbleT * 10;
@@ -1894,313 +1965,13 @@ export class RunnerRenderer {
       ctx.save();
       ctx.translate(arcX, arcY - 28);
       ctx.rotate(spin);
-      ctx.translate(4, 34);
-      this.drawRiderFigure(ctx, true);
+      ctx.scale(0.78, 0.78);
+      ctx.translate(8, 46);
+      drawSharedRiderFigure(ctx, {
+        bikeMake: state.bike.make,
+        tumbling: true,
+      });
       ctx.restore();
-    }
-
-    ctx.restore();
-  }
-
-  private drawRiderFigure(ctx: CanvasRenderingContext2D, tumbling: boolean): void {
-    ctx.save();
-    ctx.lineCap = "round";
-
-    // Leg (black outline first, then slate fill)
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(-14, -29);
-    ctx.lineTo(tumbling ? -4 : -2, tumbling ? -16 : -20);
-    ctx.lineTo(tumbling ? -10 : -6, tumbling ? -8 : -10);
-    ctx.stroke();
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 4.5;
-    ctx.stroke();
-
-    // Torso
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 11;
-    ctx.beginPath();
-    ctx.moveTo(-14, -30);
-    ctx.lineTo(-2, -48);
-    ctx.stroke();
-    ctx.strokeStyle = "#18181B";
-    ctx.lineWidth = 7;
-    ctx.stroke();
-
-    // Arm to bars (flailing up when tumbling)
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(-2, -46);
-    ctx.lineTo(tumbling ? 12 : 14, tumbling ? -56 : -39);
-    ctx.stroke();
-    ctx.strokeStyle = "#27272A";
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    // V8: PCA Gold helmet (#FFD700) with crisp black racing stripe (matches ride-renderer.ts)
-    ctx.fillStyle = "#FFD700";
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(1, -56, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Black racing stripe over helmet crown
-    ctx.save();
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(1, -56, 6.4, Math.PI * 1.05, Math.PI * 1.9);
-    ctx.stroke();
-    ctx.restore();
-
-    // Visor
-    ctx.fillStyle = "#09090B";
-    ctx.beginPath();
-    ctx.roundRect(3, -59, 7, 4.5, 1.5);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  private drawWheel(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, angle: number): void {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.fillStyle = "#18181B";
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#E4E4E7";
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.rotate(angle);
-    ctx.strokeStyle = "#52525B";
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 5; i++) {
-      const a = (i * Math.PI * 2) / 5;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * (r - 5), Math.sin(a) * (r - 5));
-      ctx.stroke();
-    }
-    ctx.fillStyle = "#FFD700";
-    ctx.beginPath();
-    ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  private drawFrame(
-    ctx: CanvasRenderingContext2D,
-    make: SimBikeMake,
-    colorHex: string,
-    accentHex: string,
-    isNight: boolean,
-  ): void {
-    ctx.save();
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.5;
-
-    // Rear fender
-    ctx.fillStyle = colorHex;
-    ctx.beginPath();
-    ctx.arc(-24, -12, 16, Math.PI * 1.08, Math.PI * 1.88);
-    ctx.lineTo(-10, -14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Main frame geometry matching Pedal Code Army Stable reference photos
-    ctx.fillStyle = colorHex;
-    if (make === "puch-maxi") {
-      // Stamped sheet-metal step-through monocoque + straight diagonal tank + chrome lower rail
-      ctx.beginPath();
-      ctx.moveTo(-26, -24);
-      ctx.lineTo(-14, -31);
-      ctx.lineTo(-6, -31);
-      ctx.lineTo(-2, -22);
-      ctx.lineTo(4, -22);
-      ctx.lineTo(14, -37);
-      ctx.lineTo(18, -32);
-      ctx.lineTo(6, -16);
-      ctx.lineTo(-12, -16);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Chrome side trim & black PUCH tank stripe
-      ctx.strokeStyle = "#F4F4F5";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-16, -28);
-      ctx.lineTo(-8, -19);
-      ctx.lineTo(5, -19);
-      ctx.stroke();
-      ctx.strokeStyle = "#18181B";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(7, -25);
-      ctx.lineTo(14, -33);
-      ctx.stroke();
-    } else if (make === "honda-hobbit") {
-      // Silver vented PA50 variator swingarm cover
-      ctx.fillStyle = "#A1A1AA";
-      ctx.beginPath();
-      ctx.roundRect(-26, -18, 25, 8, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      // Deep open step-through U-frame
-      ctx.fillStyle = colorHex;
-      ctx.beginPath();
-      ctx.moveTo(-27, -28);
-      ctx.lineTo(-10, -30);
-      ctx.lineTo(-4, -20);
-      ctx.lineTo(6, -20);
-      ctx.lineTo(14, -35);
-      ctx.lineTo(17, -31);
-      ctx.lineTo(8, -16);
-      ctx.lineTo(-10, -16);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Iconic WHITE/CREAM front downtube shield + footboard
-      ctx.fillStyle = "#FAFAF9";
-      ctx.beginPath();
-      ctx.moveTo(-4, -20);
-      ctx.lineTo(6, -20);
-      ctx.lineTo(14, -34);
-      ctx.lineTo(17, -31);
-      ctx.lineTo(7, -17);
-      ctx.lineTo(-4, -17);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else if (make === "derbi-variant") {
-      // Authentic Derbi Variant SL: boxy trapezoidal under-seat body + low flat step-through spine
-      ctx.beginPath();
-      ctx.moveTo(-26, -31);
-      ctx.lineTo(-6, -31);
-      ctx.lineTo(-1, -21);
-      ctx.lineTo(8, -21);
-      ctx.lineTo(15, -37);
-      ctx.lineTo(19, -34);
-      ctx.lineTo(10, -16);
-      ctx.lineTo(-16, -16);
-      ctx.lineTo(-26, -24);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = accentHex;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-12, -18.5);
-      ctx.lineTo(8, -18.5);
-      ctx.lineTo(15, -33);
-      ctx.stroke();
-    } else {
-      // Authentic Tomos A35: chunky diagonal box tank + horizontal side-body skirt
-      ctx.beginPath();
-      ctx.moveTo(-26, -22);
-      ctx.lineTo(-11, -30);
-      ctx.lineTo(-6, -30);
-      ctx.lineTo(-1, -21);
-      ctx.lineTo(5, -21);
-      ctx.lineTo(14, -37);
-      ctx.lineTo(18, -33);
-      ctx.lineTo(7, -17);
-      ctx.lineTo(-26, -17);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = accentHex;
-      ctx.fillRect(-22, -20, 22, 2.5);
-    }
-
-    // Seat (long flat bench on Derbi SL, high-backed solo on Hobbit, chunky flat-top on Maxi/Tomos)
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.2;
-    ctx.fillStyle = "#18181B";
-    if (make === "derbi-variant") {
-      ctx.fillRect(-26, -36, 22, 5.5);
-      ctx.strokeRect(-26, -36, 22, 5.5);
-    } else if (make === "honda-hobbit") {
-      ctx.beginPath();
-      ctx.moveTo(-20, -38);
-      ctx.lineTo(-4, -34);
-      ctx.lineTo(-5, -29.5);
-      ctx.lineTo(-20, -29.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.fillRect(-22, -36, 17, 6);
-      ctx.strokeRect(-22, -36, 17, 6);
-    }
-
-    // Front Fork + Gaiters/Uppers + Front Fender
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(26, -12);
-    ctx.lineTo(14, -40);
-    ctx.stroke();
-    ctx.strokeStyle =
-      make === "derbi-variant" || make === "tomos-a35" ? "#18181B" : "#E4E4E7";
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    // Front fender (contrast black on Maxi, body color on others)
-    ctx.strokeStyle = make === "puch-maxi" ? "#18181B" : colorHex;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(26, -12, 15, Math.PI * 1.15, Math.PI * 1.82);
-    ctx.stroke();
-
-    // Headlight (aero fairing on Tomos A35, painted square on Hobbit, round chrome on Derbi, round black on Maxi)
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2;
-    if (make === "tomos-a35") {
-      ctx.fillStyle = colorHex;
-      ctx.beginPath();
-      ctx.moveTo(14, -44);
-      ctx.quadraticCurveTo(22, -41, 24, -31);
-      ctx.lineTo(16, -30);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else if (make === "honda-hobbit") {
-      ctx.fillStyle = colorHex;
-      ctx.fillRect(16, -40, 8, 7);
-      ctx.strokeRect(16, -40, 8, 7);
-    } else {
-      ctx.fillStyle = isNight ? "#FEF08A" : make === "derbi-variant" ? "#E4E4E7" : "#18181B";
-      ctx.beginPath();
-      ctx.arc(20, -35, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    if (isNight) {
-      ctx.fillStyle = "rgba(254, 240, 138, 0.14)";
-      ctx.beginPath();
-      ctx.moveTo(24, -34);
-      ctx.lineTo(175, -62);
-      ctx.lineTo(175, 4);
-      ctx.closePath();
-      ctx.fill();
     }
 
     ctx.restore();

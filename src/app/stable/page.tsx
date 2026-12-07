@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import FleetGallery from "@/components/fleet-gallery";
-import { mopeds } from "@/data/mopeds";
-
-const fleetCount = mopeds.length;
+import { ArrowUpRight } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "The Stable",
-  description: `Browse the complete Pedal Code Army fleet - ${fleetCount} mopeds across all members. Filter by make, owner, and explore detailed build specs. Puch, Honda, Derbi, Tomos, and more.`,
+  description:
+    "Browse the complete Pedal Code Army fleet - 27+ mopeds across all members. Filter by make, owner, and explore detailed build specs. Puch, Honda, Derbi, Tomos, and more.",
   keywords: [
     "moped collection",
     "moped gallery",
@@ -20,45 +19,27 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     title: "The Stable | Pedal Code Army",
-    description: `Browse the complete Pedal Code Army fleet - ${fleetCount} mopeds with detailed build specs.`,
+    description:
+      "Browse the complete Pedal Code Army fleet - 27+ mopeds with detailed build specs.",
     type: "website",
   },
 };
 
-function RetroStripe() {
-  return (
-    <div className="flex items-center justify-center gap-1 py-2">
-      <div className="h-2 w-16 bg-orange-500" />
-      <div className="h-2 w-8 bg-black" />
-      <div className="h-2 w-16 bg-[#FFD700]" />
-      <div className="h-2 w-8 bg-black" />
-      <div className="h-2 w-16 bg-orange-500" />
-    </div>
-  );
-}
-
 export default function StablePage() {
   return (
-    <main
-      id="main-content"
-      className="min-h-screen bg-gradient-to-b from-[#FFD700] to-[#15162c] text-black"
-    >
+    <main className="min-h-screen bg-paper text-ink">
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-black py-16 text-[#FFD700]">
-        <div className="container mx-auto px-4 text-center">
-          <h1 className="text-5xl font-black uppercase tracking-tight md:text-6xl">
+      <section className="border-b-2 border-ink bg-ink py-14 text-cream sm:py-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <p className="spec-label mb-2 text-amber">Fleet Index · East Bay</p>
+          <h1 className="font-display text-5xl font-extrabold uppercase tracking-tight text-cream sm:text-6xl">
             The Stable
           </h1>
-          <RetroStripe />
-          <p className="mx-auto mt-4 max-w-2xl text-xl text-white/80">
-            All {fleetCount} mopeds in the Pedal Code Army fleet. Browse builds,
-            compare specs, and get inspired for your next project.
+          <p className="mt-3 max-w-2xl text-base text-ink-muted-dark sm:text-lg">
+            Every moped in the Pedal Code Army fleet. Browse builds, compare
+            specs, and get inspired for your next project.
           </p>
         </div>
-
-        {/* Decorative elements */}
-        <div className="absolute -left-20 top-0 h-40 w-40 rotate-45 bg-orange-500/10" />
-        <div className="absolute -right-20 bottom-0 h-40 w-40 rotate-45 bg-[#FFD700]/10" />
       </section>
 
       {/* Gallery Section */}
@@ -67,21 +48,23 @@ export default function StablePage() {
       </section>
 
       {/* CTA Section */}
-      <section className="bg-black py-16 text-center text-[#FFD700]">
-        <div className="container mx-auto px-4">
-          <h2 className="mb-4 text-3xl font-black uppercase">
+      <section className="border-t border-ink/20 bg-putty/55 py-14 text-center">
+        <div className="mx-auto max-w-2xl px-4">
+          <p className="spec-label mb-2 text-rust">Submit a Bike</p>
+          <h2 className="font-display text-3xl font-extrabold uppercase tracking-tight text-ink sm:text-4xl">
             Got a Moped to Add?
           </h2>
-          <p className="mb-8 text-white/80">
-            Want to see your moped in The Stable? Hit us up on Instagram!
+          <p className="mt-2 text-sm text-ink-muted sm:text-base">
+            Want to see your moped in The Stable? Hit us up on Instagram.
           </p>
           <a
             href="https://www.instagram.com/pedalcodearmy"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-block rounded-none border-4 border-[#FFD700] bg-[#FFD700] px-8 py-3 font-black uppercase text-black transition-all hover:bg-transparent hover:text-[#FFD700]"
+            className="btn-ink mt-6"
           >
             @pedalcodearmy
+            <ArrowUpRight className="h-4 w-4" />
           </a>
         </div>
       </section>

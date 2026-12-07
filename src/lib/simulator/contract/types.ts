@@ -307,6 +307,10 @@ export interface SimSaveState {
   completedRoutes: RouteId[];
   routeMedals?: Partial<Record<RouteId, RouteMedal[]>>;
   runnerBestDistanceM?: number;
+  completedJobs?: string[];
+  activeJobId?: string | null;
+  claimedDailyDate?: string | null;
+  defeatedRivals?: string[];
   journal: JournalEntry[];
   badges: PlayerBadge[];
   stats: {

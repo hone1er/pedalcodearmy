@@ -10,10 +10,12 @@ export type SimPhase =
   | "GARAGE"
   | "MAP"
   | "RUNNER"
-  | "RIDE"
-  | "ROADSIDE"
+  | "DRAG"
   | "SHOP"
-  | "CRAIGSLIST";
+  | "CRAIGSLIST"
+  | "JOBS"
+  | "RIDE"
+  | "ROADSIDE";
 
 export type PartSlot =
   | "spark-plug"
@@ -70,7 +72,10 @@ export type FaultId =
 export type RouteId =
   | "telegraph-coffee"
   | "lake-merritt-cruise"
+  | "alameda-shoreline"
+  | "san-pablo-taco"
   | "grizzly-peak-climb"
+  | "skyline-ridge"
   | "midnight-tunnel";
 
 export type PlugColor =

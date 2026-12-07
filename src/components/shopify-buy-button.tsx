@@ -43,7 +43,7 @@ export function ShopifyBuyButton({
       <button
         type="button"
         disabled
-        className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-none border-2 border-black bg-gray-300 py-3 text-sm font-black uppercase text-gray-800"
+        className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-[2px] border border-ink/25 bg-putty py-3 font-mono text-xs font-bold uppercase tracking-[0.1em] text-ink-muted"
       >
         Coming Soon
       </button>
@@ -55,7 +55,7 @@ export function ShopifyBuyButton({
       <button
         type="button"
         disabled
-        className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-none border-2 border-black bg-gray-300 py-3 text-sm font-black uppercase text-gray-800"
+        className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-[2px] border border-ink/25 bg-putty py-3 font-mono text-xs font-bold uppercase tracking-[0.1em] text-ink-muted"
       >
         Sold Out
       </button>
@@ -74,7 +74,6 @@ export function ShopifyBuyButton({
     });
     if (!isMountedRef.current) return;
     if (!added) {
-      // The cart drawer surfaces the error message.
       setStatus("idle");
       return;
     }
@@ -93,16 +92,16 @@ export function ShopifyBuyButton({
       onClick={() => void handleAddToCart()}
       disabled={status !== "idle" || isLoading}
       aria-live="polite"
-      className={`flex w-full items-center justify-center gap-2 rounded-none border-2 border-black py-3 text-sm font-black uppercase transition-all disabled:cursor-not-allowed ${
+      className={`flex w-full items-center justify-center gap-2 rounded-[2px] border-2 border-ink py-3 font-mono text-xs font-bold uppercase tracking-[0.1em] transition-colors duration-150 disabled:cursor-not-allowed ${
         status === "added"
-          ? "bg-green-700 text-white"
-          : "bg-[#FFD700] text-black hover:bg-yellow-400 hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] disabled:opacity-70 disabled:hover:shadow-none"
+          ? "bg-ink text-amber"
+          : "bg-amber text-ink hover:bg-amber-bright active:translate-y-px disabled:opacity-70"
       }`}
     >
       {status === "added" ? (
         <>
           <Check className="h-4 w-4" aria-hidden="true" />
-          Added!
+          Added to Cart
         </>
       ) : isBusy ? (
         <>

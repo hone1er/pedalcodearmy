@@ -6,35 +6,11 @@ import Link from "next/link";
 
 const COOKIE_CONSENT_KEY = "pca-cookie-consent";
 
-function persistConsent(value: "accepted" | "declined") {
-  try {
-    localStorage.setItem(COOKIE_CONSENT_KEY, value);
-  } catch {
-    // Ignore storage errors (private mode / restricted storage)
-  }
-
-  const secureFlag =
-    typeof window !== "undefined" && window.location.protocol === "https:"
-      ? "; Secure"
-      : "";
-  document.cookie = `${COOKIE_CONSENT_KEY}=${value}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax${secureFlag}`;
-
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("pca-cookie-consent-changed"));
-  }
-}
-
 export function CookieConsent() {
   const [showBanner, setShowBanner] = useState(false);
 
   useEffect(() => {
-    let consent: string | null = null;
-    try {
-      consent = localStorage.getItem(COOKIE_CONSENT_KEY);
-    } catch {
-      consent = null;
-    }
-
+    const consent = localStorage.getItem(COOKIE_CONSENT_KEY);
     if (!consent) {
       const timer = setTimeout(() => setShowBanner(true), 1000);
       return () => clearTimeout(timer);
@@ -42,56 +18,54 @@ export function CookieConsent() {
   }, []);
 
   const handleAccept = () => {
-    persistConsent("accepted");
+    localStorage.setItem(COOKIE_CONSENT_KEY, "accepted");
+    document.cookie = `${COOKIE_CONSENT_KEY}=accepted; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
     setShowBanner(false);
   };
 
   const handleDecline = () => {
-    persistConsent("declined");
+    localStorage.setItem(COOKIE_CONSENT_KEY, "declined");
+    document.cookie = `${COOKIE_CONSENT_KEY}=declined; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
     setShowBanner(false);
   };
 
   if (!showBanner) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-label="Cookie notice"
-      className="fixed bottom-0 left-0 right-0 z-40 p-4"
-    >
-      <div className="mx-auto max-w-4xl rounded-none border-4 border-black bg-white text-black shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
-        <div className="flex items-start gap-4 p-4 md:p-6">
-          <div className="hidden flex-shrink-0 border-2 border-black bg-[#FFD700] p-2 md:block">
-            <Cookie className="h-6 w-6 text-black" aria-hidden="true" />
+    <div className="fixed bottom-4 left-4 right-4 z-50">
+      <div className="mx-auto max-w-3xl rounded-[3px] border-2 border-ink bg-cream text-ink">
+        <div className="flex items-start gap-4 p-4 sm:p-5">
+          <div className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-[2px] border border-ink/20 bg-putty text-ink sm:flex">
+            <Cookie className="h-4 w-4" />
           </div>
           <div className="flex-1">
-            <h3 className="mb-2 font-black uppercase tracking-tight text-black">
+            <h3 className="font-display text-lg font-bold uppercase tracking-wide text-ink">
               Cookie Notice
             </h3>
-            <p className="mb-4 text-sm text-gray-800">
+            <p className="mt-1 text-sm leading-relaxed text-ink-muted">
               We use cookies to remember your shopping cart and improve your
               experience. We don&apos;t sell your data or use tracking cookies
               for advertising. By clicking &quot;Accept&quot;, you consent to
               our use of cookies.{" "}
               <Link
                 href="/privacy"
-                className="px-1 font-black text-black underline decoration-2 hover:bg-[#FFD700]"
+                className="font-medium text-rust underline underline-offset-4 hover:text-rust-dark"
               >
                 Learn more
               </Link>
             </p>
-            <div className="flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={handleAccept}
-                className="rounded-none border-2 border-black bg-[#FFD700] px-6 py-2 font-bold uppercase text-black transition-all hover:bg-yellow-400 hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+                className="btn-amber px-4 py-2"
               >
                 Accept
               </button>
               <button
                 type="button"
                 onClick={handleDecline}
-                className="rounded-none border-2 border-black bg-white px-6 py-2 font-bold uppercase text-black transition-all hover:bg-gray-100"
+                className="btn-outline px-4 py-2"
               >
                 Decline
               </button>
@@ -100,10 +74,10 @@ export function CookieConsent() {
           <button
             type="button"
             onClick={handleDecline}
-            className="flex-shrink-0 border-2 border-transparent p-1 text-gray-600 hover:border-black hover:text-black"
-            aria-label="Close cookie notice"
+            className="flex-shrink-0 rounded-[2px] p-1 text-ink-muted transition-colors hover:bg-putty hover:text-ink"
+            aria-label="Close"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       </div>
@@ -111,12 +85,8 @@ export function CookieConsent() {
   );
 }
 
-// Utility function to check if cookies are consented
 export function hasCookieConsent(): boolean {
   if (typeof window === "undefined") return false;
-  try {
-    return localStorage.getItem(COOKIE_CONSENT_KEY) === "accepted";
-  } catch {
-    return false;
-  }
+  const consent = localStorage.getItem(COOKIE_CONSENT_KEY);
+  return consent === "accepted";
 }

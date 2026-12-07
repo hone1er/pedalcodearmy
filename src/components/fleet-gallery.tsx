@@ -3,17 +3,14 @@
 import { useState, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { mopeds, uniqueMakes, uniqueOwners, type Moped } from "@/data/mopeds";
-import { Instagram, Filter, Users, Bike, Wrench } from "lucide-react";
+import { Instagram, X, Filter, Users, Bike, Wrench } from "lucide-react";
 
 type FilterState = {
   make: string;
@@ -21,30 +18,22 @@ type FilterState = {
   hasSetup: boolean;
 };
 
-function getInitials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
-function RetroBadge({
+function SpecBadge({
   children,
-  color = "orange",
+  variant = "ink",
 }: {
   children: React.ReactNode;
-  color?: "orange" | "gold" | "black";
+  variant?: "amber" | "rust" | "ink" | "paper";
 }) {
-  const colors = {
-    orange: "bg-orange-500 text-black border-orange-700",
-    gold: "bg-[#FFD700] text-black border-yellow-600",
-    black: "bg-black text-[#FFD700] border-gray-700",
+  const styles = {
+    amber: "border-ink bg-amber text-ink",
+    rust: "border-rust bg-rust text-cream",
+    ink: "border-ink bg-ink text-cream",
+    paper: "border-ink/30 bg-paper text-ink",
   };
   return (
     <span
-      className={`inline-block rounded-none border-2 border-b-4 px-2 py-0.5 text-xs font-black uppercase tracking-wider ${colors[color]}`}
+      className={`inline-block rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] ${styles[variant]}`}
     >
       {children}
     </span>
@@ -59,45 +48,44 @@ function MopedCard({
   onSelect: (moped: Moped) => void;
 }) {
   return (
-    <Card className="group overflow-hidden rounded-none border-4 border-black bg-white text-gray-900 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all duration-200 hover:shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
-      <CardContent className="p-0">
+    <article className="zine-card-interactive group overflow-hidden">
+      <button
+        type="button"
+        onClick={() => onSelect(moped)}
+        className="relative block aspect-[4/3] w-full overflow-hidden bg-putty text-left"
+      >
+        <Image
+          src={moped.image}
+          alt={moped.name}
+          fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+        {moped.setup && (
+          <div className="absolute right-2.5 top-2.5">
+            <SpecBadge variant="amber">Specs</SpecBadge>
+          </div>
+        )}
+        {moped.country && (
+          <div className="absolute left-2.5 top-2.5">
+            <SpecBadge variant="ink">{moped.country}</SpecBadge>
+          </div>
+        )}
+      </button>
+
+      <div className="border-t border-ink/20 p-4">
         <button
           type="button"
           onClick={() => onSelect(moped)}
-          aria-label={`Inspect ${moped.name} owned by ${moped.owner}`}
-          className="block w-full text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-[#FFD700]"
+          className="block w-full truncate text-left font-display text-xl font-extrabold uppercase tracking-wide text-ink transition-colors hover:text-rust"
         >
-          <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
-            <Image
-              src={moped.image}
-              alt={moped.name}
-              fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-            />
-            {moped.setup && (
-              <div className="absolute right-2 top-2">
-                <RetroBadge color="gold">SPECS</RetroBadge>
-              </div>
-            )}
-            {moped.country && (
-              <div className="absolute left-2 top-2">
-                <RetroBadge color="black">{moped.country}</RetroBadge>
-              </div>
-            )}
-          </div>
-          <div className="border-t-4 border-black bg-white px-3 pt-3">
-            <h3 className="truncate text-lg font-black uppercase tracking-tight text-gray-900">
-              {moped.name}
-            </h3>
-            <p className="text-sm font-bold text-gray-700">
-              {moped.make} {moped.model}
-            </p>
-          </div>
+          {moped.name}
         </button>
-
-        <div className="flex items-center justify-between bg-white px-3 pb-3 pt-2">
-          <span className="text-xs font-semibold text-gray-600">
+        <p className="font-mono text-xs text-ink-muted">
+          {moped.make} {moped.model}
+        </p>
+        <div className="mt-3 flex items-center justify-between border-t border-ink/10 pt-2.5">
+          <span className="text-xs font-medium text-ink-muted">
             {moped.owner}
           </span>
           {moped.ownerInstagram && (
@@ -105,15 +93,15 @@ function MopedCard({
               href={`https://instagram.com/${moped.ownerInstagram}`}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`View ${moped.owner} on Instagram`}
-              className="text-pink-600 hover:text-pink-700"
+              aria-label={`${moped.owner} on Instagram`}
+              className="text-ink-muted transition-colors hover:text-rust"
             >
-              <Instagram size={16} aria-hidden="true" />
+              <Instagram size={15} />
             </Link>
           )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </article>
   );
 }
 
@@ -130,8 +118,8 @@ function MopedDetailModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-none border-4 border-black bg-white p-0 text-gray-900 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
-        <div className="relative aspect-video w-full bg-gray-100">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-[3px] border-2 border-ink bg-cream p-0 text-ink">
+        <div className="relative aspect-video w-full bg-ink">
           <Image
             src={moped.image}
             alt={moped.name}
@@ -139,29 +127,35 @@ function MopedDetailModal({
             sizes="(max-width: 768px) 100vw, 672px"
             className="object-contain"
           />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-cream/30 bg-ink/90 text-cream transition-colors hover:border-amber hover:text-amber"
+          >
+            <X size={18} />
+          </button>
         </div>
-        <div className="border-t-4 border-black p-6">
+
+        <div className="border-t-2 border-ink p-6">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-black uppercase tracking-tight text-gray-900">
+            <DialogTitle className="font-display text-3xl font-extrabold uppercase tracking-wide text-ink">
               {moped.name}
             </DialogTitle>
-            <DialogDescription className="text-sm font-semibold text-gray-600">
-              {moped.make} {moped.model} &bull; Owned by {moped.owner}
-            </DialogDescription>
           </DialogHeader>
 
-          <div className="mt-4 grid gap-4">
+          <div className="mt-4 space-y-5">
             <div className="flex flex-wrap gap-2">
-              <RetroBadge color="black">{moped.make}</RetroBadge>
-              <RetroBadge color="gold">{moped.model}</RetroBadge>
+              <SpecBadge variant="ink">{moped.make}</SpecBadge>
+              <SpecBadge variant="amber">{moped.model}</SpecBadge>
               {moped.country && (
-                <RetroBadge color="orange">{moped.country}</RetroBadge>
+                <SpecBadge variant="rust">{moped.country}</SpecBadge>
               )}
             </div>
 
-            <div className="flex items-center gap-3 rounded-none border-2 border-black bg-gray-50 p-3">
-              {moped.ownerImage ? (
-                <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-full border-2 border-black">
+            <div className="flex items-center gap-3 rounded-[2px] border border-ink/20 bg-paper p-3">
+              {moped.ownerImage && (
+                <div className="relative h-10 w-10 overflow-hidden rounded-[2px] border border-ink">
                   <Image
                     src={moped.ownerImage}
                     alt={moped.owner}
@@ -170,75 +164,75 @@ function MopedDetailModal({
                     className="object-cover"
                   />
                 </div>
-              ) : (
-                <div
-                  aria-hidden="true"
-                  className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border-2 border-black bg-[#FFD700] text-sm font-black text-black"
-                >
-                  {getInitials(moped.owner)}
-                </div>
               )}
               <div>
-                <p className="font-bold text-gray-900">{moped.owner}</p>
+                <p className="text-sm font-semibold text-ink">{moped.owner}</p>
                 {moped.ownerInstagram && (
                   <Link
                     href={`https://instagram.com/${moped.ownerInstagram}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`View ${moped.owner} (@${moped.ownerInstagram}) on Instagram`}
-                    className="flex items-center gap-1 text-sm font-semibold text-pink-600 hover:text-pink-700"
+                    className="inline-flex items-center gap-1 font-mono text-xs text-rust hover:underline"
                   >
-                    <Instagram size={14} aria-hidden="true" />@
-                    {moped.ownerInstagram}
+                    <Instagram size={13} />@{moped.ownerInstagram}
                   </Link>
                 )}
               </div>
             </div>
 
             {moped.setup && (
-              <div className="rounded-none border-2 border-black bg-[#FFD700] p-4 text-black">
-                <h4 className="mb-3 font-black uppercase tracking-wide">
-                  Build Specs
-                </h4>
-                <div className="grid gap-2 sm:grid-cols-2">
+              <div className="rounded-[2px] border-2 border-ink bg-paper p-4">
+                <p className="spec-label mb-3 text-rust">Build Specs</p>
+                <div className="spec-rule mb-3" aria-hidden="true" />
+                <div className="grid gap-3 sm:grid-cols-2">
                   {moped.setup.kit && (
                     <div>
-                      <span className="text-xs font-bold uppercase text-gray-800">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
                         Kit
                       </span>
-                      <p className="font-semibold">{moped.setup.kit}</p>
+                      <p className="text-sm font-semibold text-ink">
+                        {moped.setup.kit}
+                      </p>
                     </div>
                   )}
                   {moped.setup.carb && (
                     <div>
-                      <span className="text-xs font-bold uppercase text-gray-800">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
                         Carb
                       </span>
-                      <p className="font-semibold">{moped.setup.carb}</p>
+                      <p className="text-sm font-semibold text-ink">
+                        {moped.setup.carb}
+                      </p>
                     </div>
                   )}
                   {moped.setup.pipe && (
                     <div>
-                      <span className="text-xs font-bold uppercase text-gray-800">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
                         Pipe
                       </span>
-                      <p className="font-semibold">{moped.setup.pipe}</p>
+                      <p className="text-sm font-semibold text-ink">
+                        {moped.setup.pipe}
+                      </p>
                     </div>
                   )}
                   {moped.setup.variator && (
                     <div>
-                      <span className="text-xs font-bold uppercase text-gray-800">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
                         Variator
                       </span>
-                      <p className="font-semibold">{moped.setup.variator}</p>
+                      <p className="text-sm font-semibold text-ink">
+                        {moped.setup.variator}
+                      </p>
                     </div>
                   )}
                   {moped.setup.otherMods && (
                     <div className="sm:col-span-2">
-                      <span className="text-xs font-bold uppercase text-gray-800">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
                         Other Mods
                       </span>
-                      <p className="font-semibold">{moped.setup.otherMods}</p>
+                      <p className="text-sm font-semibold text-ink">
+                        {moped.setup.otherMods}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -266,17 +260,17 @@ function FilterSidebar({
     filters.make !== "" || filters.owner !== "" || filters.hasSetup;
 
   return (
-    <div className="rounded-none border-4 border-black bg-white p-4 text-gray-900 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="flex items-center gap-2 font-black uppercase tracking-wide">
-          <Filter size={18} aria-hidden="true" />
+    <div className="rounded-[3px] border-2 border-ink bg-cream p-5">
+      <div className="mb-4 flex items-center justify-between border-b border-ink/15 pb-3">
+        <h2 className="flex items-center gap-2 font-display text-xl font-extrabold uppercase tracking-wide text-ink">
+          <Filter size={16} />
           Filters
-        </h3>
+        </h2>
         {hasActiveFilters && (
           <button
             type="button"
             onClick={onReset}
-            className="text-xs font-bold uppercase text-orange-700 hover:text-orange-800"
+            className="font-mono text-[11px] font-bold uppercase tracking-wider text-rust underline underline-offset-4 hover:text-rust-dark"
           >
             Reset
           </button>
@@ -286,16 +280,16 @@ function FilterSidebar({
       <div className="space-y-4">
         <div>
           <label
-            htmlFor="stable-filter-make"
-            className="mb-1 block text-xs font-bold uppercase text-gray-700"
+            htmlFor="fleet-make"
+            className="spec-label mb-1.5 block text-ink-muted"
           >
             Make
           </label>
           <select
-            id="stable-filter-make"
+            id="fleet-make"
             value={filters.make}
             onChange={(e) => onFilterChange("make", e.target.value)}
-            className="w-full rounded-none border-2 border-black bg-white p-2 font-semibold text-gray-900 focus:border-[#FFD700] focus:outline-none"
+            className="h-10 w-full rounded-[2px] border border-ink/30 bg-paper/60 px-2.5 text-sm font-medium text-ink focus:border-ink focus:outline-none"
           >
             <option value="">All Makes</option>
             {uniqueMakes.map((make) => (
@@ -308,16 +302,16 @@ function FilterSidebar({
 
         <div>
           <label
-            htmlFor="stable-filter-owner"
-            className="mb-1 block text-xs font-bold uppercase text-gray-700"
+            htmlFor="fleet-owner"
+            className="spec-label mb-1.5 block text-ink-muted"
           >
             Owner
           </label>
           <select
-            id="stable-filter-owner"
+            id="fleet-owner"
             value={filters.owner}
             onChange={(e) => onFilterChange("owner", e.target.value)}
-            className="w-full rounded-none border-2 border-black bg-white p-2 font-semibold text-gray-900 focus:border-[#FFD700] focus:outline-none"
+            className="h-10 w-full rounded-[2px] border border-ink/30 bg-paper/60 px-2.5 text-sm font-medium text-ink focus:border-ink focus:outline-none"
           >
             <option value="">All Owners</option>
             {uniqueOwners.map((owner) => (
@@ -328,34 +322,24 @@ function FilterSidebar({
           </select>
         </div>
 
-        <div>
-          <label
-            htmlFor="stable-filter-specs"
-            className="flex cursor-pointer items-center gap-2"
-          >
-            <input
-              id="stable-filter-specs"
-              type="checkbox"
-              checked={filters.hasSetup}
-              onChange={(e) => onFilterChange("hasSetup", e.target.checked)}
-              className="h-4 w-4 rounded-none border-2 border-black accent-[#FFD700]"
-            />
-            <span className="text-sm font-bold text-gray-900">
-              With Build Specs Only
-            </span>
-          </label>
-        </div>
+        <label className="flex cursor-pointer items-center gap-2.5 pt-1">
+          <input
+            type="checkbox"
+            checked={filters.hasSetup}
+            onChange={(e) => onFilterChange("hasSetup", e.target.checked)}
+            className="h-4 w-4 rounded-[2px] border-ink accent-ink"
+          />
+          <span className="text-sm font-medium text-ink">
+            With Build Specs Only
+          </span>
+        </label>
       </div>
 
-      <div className="mt-4 border-t-2 border-black pt-4">
-        <p className="text-center text-sm font-bold text-gray-900">
-          Showing{" "}
-          <span className="inline-block border-2 border-black bg-black px-2 py-0.5 font-black text-[#FFD700]">
-            {mopedCount}
-          </span>{" "}
-          mopeds
-        </p>
-      </div>
+      <div className="spec-rule my-5" aria-hidden="true" />
+      <p className="text-center font-mono text-xs text-ink-muted">
+        Showing <strong className="text-ink">{mopedCount}</strong>{" "}
+        {mopedCount === 1 ? "moped" : "mopeds"}
+      </p>
     </div>
   );
 }
@@ -370,20 +354,22 @@ function StatsBar() {
     <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
       {[
         { label: "Total Mopeds", value: totalMopeds, icon: Bike },
-        { label: "Owners", value: totalOwners, icon: Users },
+        { label: "Riders", value: totalOwners, icon: Users },
         { label: "Makes", value: totalMakes, icon: Filter },
-        { label: "With Specs", value: withSpecs, icon: Wrench },
+        { label: "Documented Builds", value: withSpecs, icon: Wrench },
       ].map((stat) => (
         <div
           key={stat.label}
-          className="rounded-none border-4 border-black bg-white p-4 text-center text-gray-900 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
+          className="rounded-[3px] border border-ink/20 bg-cream p-4"
         >
-          <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center border-2 border-black bg-[#FFD700]">
-            <stat.icon className="h-5 w-5 text-black" aria-hidden="true" />
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-ink-muted">
+              {stat.label}
+            </span>
+            <stat.icon className="h-4 w-4 text-rust" />
           </div>
-          <p className="text-2xl font-black text-gray-900">{stat.value}</p>
-          <p className="text-xs font-bold uppercase text-gray-700">
-            {stat.label}
+          <p className="mt-2 font-display text-3xl font-extrabold text-ink">
+            {stat.value}
           </p>
         </div>
       ))}
@@ -431,12 +417,12 @@ export default function FleetGallery() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
       <StatsBar />
 
       <div className="flex flex-col gap-8 lg:flex-row">
         {/* Sidebar */}
-        <div className="w-full lg:w-64 lg:flex-shrink-0">
+        <aside className="w-full lg:w-64 lg:flex-shrink-0">
           <div className="lg:sticky lg:top-24">
             <FilterSidebar
               filters={filters}
@@ -445,26 +431,30 @@ export default function FleetGallery() {
               mopedCount={filteredMopeds.length}
             />
           </div>
-        </div>
+        </aside>
 
         {/* Gallery Grid */}
         <div className="flex-1">
           {filteredMopeds.length === 0 ? (
-            <div className="flex h-64 items-center justify-center rounded-none border-4 border-black bg-white text-gray-900 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+            <div className="flex h-64 items-center justify-center rounded-[3px] border-2 border-ink bg-cream p-6">
               <div className="text-center">
-                <p className="text-xl font-black uppercase">No mopeds found</p>
-                <p className="mt-2 text-gray-700">Try adjusting your filters</p>
-                <Button
+                <p className="font-display text-2xl font-extrabold uppercase text-ink">
+                  No mopeds found
+                </p>
+                <p className="mt-1 text-sm text-ink-muted">
+                  Try adjusting your filters.
+                </p>
+                <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="mt-4 rounded-none border-2 border-black bg-[#FFD700] font-bold text-black hover:bg-yellow-400"
+                  className="btn-amber mt-4"
                 >
                   Reset Filters
-                </Button>
+                </button>
               </div>
             </div>
           ) : (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {filteredMopeds.map((moped) => (
                 <MopedCard
                   key={moped.id}

@@ -43,6 +43,13 @@ import type {
   ToolReading,
   UpgradeId,
 } from "../contract";
+import { getDailyChallenge } from "../contracts/daily-challenge";
+import {
+  createCustomerBikeFromJob,
+  evaluateCustomerDelivery,
+  getCustomerJobById,
+  isCustomerBikeId,
+} from "../contracts/jobs";
 import { readTool } from "../diagnostics/tools";
 import {
   CATALOG_JET_SIZES,
@@ -141,17 +148,51 @@ export const BADGES = {
     title: "Full Send",
     description: `Hit ${FULL_SEND_MPH}+ mph on a 50cc-era moped. Hold on to your teeth.`,
   },
+  "master-wrench": {
+    title: "East Bay Shop Rat",
+    description: "Completed 3 customer repair contracts on your garage lift.",
+  },
+  "dyno-queen": {
+    title: "Dyno Demon",
+    description: "Pulled 4.5+ wheel horsepower on the Garage Chassis Dyno.",
+  },
+  "fleet-boss": {
+    title: "Moped Hoarder",
+    description: "Collected 4 or more mopeds in your East Bay fleet.",
+  },
+  "drag-king": {
+    title: "510 Drag King",
+    description: "Defeated all 6 East Bay Underground Drag Strip rivals.",
+  },
 } as const;
 export type BadgeId = keyof typeof BADGES;
 
 /** Hardware the Craigslist seller already bolted on. */
-const LISTING_HARDWARE: Record<string, Partial<OwnedBike["parts"]>> = {
+export const LISTING_HARDWARE: Record<string, Partial<OwnedBike["parts"]>> = {
   "cl-derbi-variant": { exhaust: "pipe-tecno-boss" },
+  "cl-puch-magnum": {
+    cylinder: "cyl-airsal-65",
+    exhaust: "pipe-biturbo",
+    "air-filter": "filter-mesh-pod",
+  },
+  "cl-hobbit-pa50ii": {
+    carburetor: "carb-dellorto-15",
+    exhaust: "pipe-proma-circuit",
+    belt: "belt-kevlar-variator",
+  },
+  "cl-tomos-sprint": {
+    cylinder: "cyl-polini-64",
+    carburetor: "carb-dellorto-15",
+    ignition: "ign-hpi-cdi",
+  },
 };
 const LISTING_NICKNAMES: Record<string, string> = {
   "cl-honda-hobbit": "Grandpa's Red Hobbit",
   "cl-derbi-variant": "Blue Derbi 'FAST'",
   "cl-tomos-a35": "Barn-Find Tomos",
+  "cl-puch-magnum": "Black & Gold Cafe Maxi",
+  "cl-hobbit-pa50ii": "Yellow PA50II Ripper",
+  "cl-tomos-sprint": "Oxblood Polini Tomos",
 };
 
 // ── HELPERS ────────────────────────────────────────────────────────────────
@@ -1007,6 +1048,25 @@ class SimStoreImpl {
     this.patchUi({ lastToolReading: null, plugViewerColor: null, lastActionNotice: null });
   };
 
+  customizeBike = (patch: { nickname?: string; colorHex?: string; accentHex?: string }): void => {
+    this.ensureInit();
+    const active = getActiveBike(this.ui.save);
+    const next = structuredClone(active);
+    if (typeof patch.nickname === "string") {
+      const trimmed = patch.nickname.trim().slice(0, 32);
+      if (trimmed.length > 0) next.nickname = trimmed;
+    }
+    if (typeof patch.colorHex === "string" && /^#[0-9a-fA-F]{6}$/.test(patch.colorHex)) {
+      next.colorHex = patch.colorHex;
+    }
+    if (typeof patch.accentHex === "string" && /^#[0-9a-fA-F]{6}$/.test(patch.accentHex)) {
+      next.accentHex = patch.accentHex;
+    }
+    this.replaceBike(next);
+    this.notice(`Updated ${next.nickname} in the paint booth.`, "gold");
+    this.commit({ persist: true });
+  };
+
   buyPart = (partId: string): boolean => {
     this.ensureInit();
     const part = getPartById(partId);
@@ -1090,10 +1150,212 @@ class SimStoreImpl {
       plugViewerColor: null,
     };
     this.journal(bike.id, `Bought: ${listing.title}`, `Seller said: "${listing.sellerBlurb}"`, "observation");
+    const ownedCount = this.ui.save.bikes.filter((b) => !isCustomerBikeId(b.id)).length;
+    if (ownedCount >= 4) this.awardBadge("fleet-boss");
     this.notice(`Bought the ${bike.nickname} for $${listing.price}! Time to find out what's wrong with it.`, "green");
     this.commit({ persist: true });
     this.syncLoop();
     return true;
+  };
+
+  acceptCustomerJob = (jobId: string): boolean => {
+    this.ensureInit();
+    const job = getCustomerJobById(jobId);
+    const save = this.ui.save;
+    if (!job) return false;
+    if (save.activeJobId) {
+      this.notice("Finish or drop the customer bike already on your lift first.", "red");
+      this.commit();
+      return false;
+    }
+    if (save.rep < job.repRequired) {
+      this.notice(`Need ${job.repRequired} Street Rep to take ${job.customerName}'s job.`, "red");
+      this.commit();
+      return false;
+    }
+    const customerBike = createCustomerBikeFromJob(job);
+    this.haltStand();
+    const bikesWithoutOld = save.bikes.filter((b) => b.id !== customerBike.id);
+    this.ui = {
+      ...this.ui,
+      save: {
+        ...save,
+        bikes: [...bikesWithoutOld, customerBike],
+        activeBikeId: customerBike.id,
+        activeJobId: job.id,
+      },
+      lastToolReading: null,
+      plugViewerColor: null,
+    };
+    this.journal(
+      customerBike.id,
+      `Job Accepted: ${job.title}`,
+      `${job.customerName} (${job.neighborhood}): "${job.complaint}"`,
+      "observation",
+    );
+    this.notice(`Rolled ${job.bikeNickname} onto the lift. Diagnose, wrench, and deliver!`, "gold");
+    this.commit({ persist: true });
+    this.syncLoop();
+    return true;
+  };
+
+  deliverCustomerJob = (): { passed: boolean; feedback: string } => {
+    this.ensureInit();
+    const save = this.ui.save;
+    const jobId = save.activeJobId;
+    const job = jobId ? getCustomerJobById(jobId) : undefined;
+    if (!job) {
+      return { passed: false, feedback: "No active customer job on the lift." };
+    }
+    const customerBike = save.bikes.find((b) => b.id === `job-bike-${job.id}`);
+    if (!customerBike) {
+      return { passed: false, feedback: "Customer bike not found in bay." };
+    }
+    const evaluation = evaluateCustomerDelivery(customerBike);
+    if (!evaluation.passed) {
+      this.journal(customerBike.id, `Test-Run Feedback (${job.customerName})`, evaluation.feedback, "observation");
+      this.notice(`${job.customerName}: "${evaluation.feedback}"`, "red");
+      this.commit({ persist: true });
+      return evaluation;
+    }
+
+    this.haltStand();
+    const remainingBikes = save.bikes.filter((b) => b.id !== customerBike.id);
+    const fallbackBike = remainingBikes[0] ?? save.bikes[0]!;
+    const completedJobs = [...new Set([...(save.completedJobs ?? []), job.id])];
+    const cleanTip = customerBike.wrongSwapsStreak === 0 ? 15 : 0;
+    const totalCash = job.rewardCash + cleanTip;
+
+    this.ui = {
+      ...this.ui,
+      save: {
+        ...save,
+        cash: save.cash + totalCash,
+        rep: save.rep + job.rewardRep,
+        bikes: remainingBikes,
+        activeBikeId: fallbackBike.id,
+        activeJobId: null,
+        completedJobs,
+      },
+      lastToolReading: null,
+      plugViewerColor: null,
+    };
+    this.journal(
+      fallbackBike.id,
+      `Job Delivered: ${job.bikeNickname}`,
+      `Paid $${totalCash} + ${job.rewardRep} Rep${cleanTip > 0 ? " (includes $15 clean-diagnosis tip!)" : ""}.`,
+      "fix",
+    );
+    if (completedJobs.length >= 3) this.awardBadge("master-wrench");
+    this.notice(
+      `Delivered ${job.bikeNickname}! Paid +$${totalCash} & +${job.rewardRep} Rep!`,
+      "green",
+    );
+    this.commit({ persist: true });
+    this.syncLoop();
+    return evaluation;
+  };
+
+  abandonCustomerJob = (): void => {
+    this.ensureInit();
+    const save = this.ui.save;
+    const jobId = save.activeJobId;
+    if (!jobId) return;
+    this.haltStand();
+    const remainingBikes = save.bikes.filter((b) => b.id !== `job-bike-${jobId}`);
+    const fallbackBike = remainingBikes[0] ?? save.bikes[0]!;
+    this.ui = {
+      ...this.ui,
+      save: {
+        ...save,
+        bikes: remainingBikes,
+        activeBikeId: fallbackBike.id,
+        activeJobId: null,
+      },
+      lastToolReading: null,
+      plugViewerColor: null,
+    };
+    this.notice("Returned customer bike unfinished. Lift is clear.", "cyan");
+    this.commit({ persist: true });
+    this.syncLoop();
+  };
+
+  recordDynoPeakHp = (peakHp: number): void => {
+    this.ensureInit();
+    if (peakHp >= 4.5 && this.awardBadge("dyno-queen")) {
+      this.notice("Badge unlocked: Dyno Demon (4.5+ WHP)!", "gold");
+      this.commit({ persist: true });
+    }
+  };
+
+  claimDailyChallenge = (): boolean => {
+    this.ensureInit();
+    const save = this.ui.save;
+    const daily = getDailyChallenge(save);
+    if (!daily.completed || save.claimedDailyDate === daily.dateKey) return false;
+    this.ui = {
+      ...this.ui,
+      save: {
+        ...save,
+        cash: save.cash + daily.rewardCash,
+        rep: save.rep + daily.rewardRep,
+        claimedDailyDate: daily.dateKey,
+      },
+    };
+    this.journal(
+      save.activeBikeId,
+      `Daily Challenge: ${daily.title}`,
+      `Claimed +$${daily.rewardCash} and +${daily.rewardRep} Rep!`,
+      "badge",
+    );
+    this.notice(`Daily Challenge Claimed: +$${daily.rewardCash} & +${daily.rewardRep} Rep!`, "green");
+    this.commit({ persist: true });
+    return true;
+  };
+
+  recordDragResult = (result: {
+    rivalId: string;
+    rivalName: string;
+    won: boolean;
+    cashDelta: number;
+    repEarned: number;
+    playerTrapMph: number;
+    playerEtSec: number | null;
+    notes: string[];
+  }): void => {
+    this.ensureInit();
+    const save = this.ui.save;
+    const defeatedRivals = result.won
+      ? [...new Set([...(save.defeatedRivals ?? []), result.rivalId])]
+      : (save.defeatedRivals ?? []);
+    const stats = {
+      ...save.stats,
+      totalRides: save.stats.totalRides + 1,
+    };
+    this.ui = {
+      ...this.ui,
+      save: {
+        ...save,
+        cash: Math.max(0, save.cash + result.cashDelta),
+        rep: save.rep + result.repEarned,
+        defeatedRivals,
+        stats,
+      },
+    };
+    if (result.playerTrapMph >= FULL_SEND_MPH) this.awardBadge("full-send");
+    if (defeatedRivals.length >= 6) this.awardBadge("drag-king");
+    const body = [
+      result.won ? `Beat ${result.rivalName}` : `Lost to ${result.rivalName}`,
+      `Trap ${result.playerTrapMph} mph${result.playerEtSec ? ` (${result.playerEtSec.toFixed(2)}s ET)` : ""}.`,
+      ...result.notes,
+    ].join(" ");
+    this.journal(
+      save.activeBikeId,
+      `Drag Strip: ${result.won ? "Victory" : "Defeat"} vs ${result.rivalName}`,
+      body,
+      result.won ? "fix" : "observation",
+    );
+    this.commit({ persist: true });
   };
 
   startRide = (routeId: RouteId): void => {
@@ -1418,6 +1680,7 @@ class SimStoreImpl {
     cleanAirFilter: this.cleanAirFilter,
     cleanCarburetor: this.cleanCarburetor,
     clearFaultlessTestCheck: this.clearFaultlessTestCheck,
+    customizeBike: this.customizeBike,
     startStandTest: this.startStandTest,
     stopStandTest: this.stopStandTest,
     setStandInput: this.setStandInput,
@@ -1425,6 +1688,12 @@ class SimStoreImpl {
     buyPart: this.buyPart,
     buyUpgrade: this.buyUpgrade,
     buyCraigslistBike: this.buyCraigslistBike,
+    acceptCustomerJob: this.acceptCustomerJob,
+    deliverCustomerJob: this.deliverCustomerJob,
+    abandonCustomerJob: this.abandonCustomerJob,
+    recordDynoPeakHp: this.recordDynoPeakHp,
+    claimDailyChallenge: this.claimDailyChallenge,
+    recordDragResult: this.recordDragResult,
     startRide: this.startRide,
     setRideInput: this.setRideInput,
     swerveRide: this.swerveRide,
