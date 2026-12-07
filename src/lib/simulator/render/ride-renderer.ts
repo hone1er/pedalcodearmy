@@ -1,10 +1,10 @@
 "use client";
 
-import type {
-  RideTelemetrySnapshot,
-  SimBikeMake,
-  SmokeTint,
-} from "../contract";
+import type { RideTelemetrySnapshot, SmokeTint } from "../contract";
+import {
+  drawSharedMopedCanvas,
+  getSharedExhaustTipOffset,
+} from "./shared-bike-canvas";
 
 interface SmokeParticle {
   active: boolean;
@@ -20,6 +20,20 @@ interface SmokeParticle {
   outlined: boolean;
 }
 
+type RideBiome =
+  | "oakland-urban"
+  | "lake-merritt"
+  | "alameda-coast"
+  | "san-pablo-night"
+  | "hills-redwoods"
+  | "orinda-suburbs";
+
+interface ParallaxLayerSet {
+  far: HTMLCanvasElement;
+  mid: HTMLCanvasElement;
+  near: HTMLCanvasElement;
+}
+
 interface SkyPalette {
   skyTop: string;
   skyBottom: string;
@@ -27,6 +41,7 @@ interface SkyPalette {
   sunGlow: string;
   cloudFill: string;
   hillsFar: string;
+  hillsMid: string;
   craneColor: string;
   bridgeColor: string;
   midBuilding: string;
@@ -35,6 +50,8 @@ interface SkyPalette {
   nearBuildingA: string;
   nearBuildingB: string;
   nearBuildingC: string;
+  foliageDark: string;
+  foliageBright: string;
   roadTop: string;
   roadStripe: string;
   sidewalk: string;
@@ -49,6 +66,7 @@ const PALETTES: Record<RideTelemetrySnapshot["timeOfDay"], SkyPalette> = {
     sunGlow: "rgba(255, 215, 0, 0.32)",
     cloudFill: "#FFFFFF",
     hillsFar: "#1E3A5F",
+    hillsMid: "#14532D",
     craneColor: "#EA580C",
     bridgeColor: "#94A3B8",
     midBuilding: "#334155",
@@ -57,6 +75,8 @@ const PALETTES: Record<RideTelemetrySnapshot["timeOfDay"], SkyPalette> = {
     nearBuildingA: "#B45309",
     nearBuildingB: "#0F766E",
     nearBuildingC: "#7C2D12",
+    foliageDark: "#14532D",
+    foliageBright: "#16A34A",
     roadTop: "#27272A",
     roadStripe: "#FFD700",
     sidewalk: "#D4D4D8",
@@ -69,14 +89,17 @@ const PALETTES: Record<RideTelemetrySnapshot["timeOfDay"], SkyPalette> = {
     sunGlow: "rgba(255, 215, 0, 0.45)",
     cloudFill: "#FEF3C7",
     hillsFar: "#451A03",
+    hillsMid: "#365314",
     craneColor: "#C2410C",
     bridgeColor: "#78350F",
     midBuilding: "#292524",
     midWindow: "#FACC15",
-    lakeWater: "#D97706",
+    lakeWater: "#0369A1",
     nearBuildingA: "#9A3412",
     nearBuildingB: "#713F12",
     nearBuildingC: "#854D0E",
+    foliageDark: "#1A2E05",
+    foliageBright: "#4D7C0F",
     roadTop: "#1C1917",
     roadStripe: "#FFD700",
     sidewalk: "#E7E5E4",
@@ -89,6 +112,7 @@ const PALETTES: Record<RideTelemetrySnapshot["timeOfDay"], SkyPalette> = {
     sunGlow: "rgba(251, 146, 60, 0.45)",
     cloudFill: "#FED7AA",
     hillsFar: "#1E1B4B",
+    hillsMid: "#1E293B",
     craneColor: "#F97316",
     bridgeColor: "#4C1D95",
     midBuilding: "#18181B",
@@ -97,6 +121,8 @@ const PALETTES: Record<RideTelemetrySnapshot["timeOfDay"], SkyPalette> = {
     nearBuildingA: "#4338CA",
     nearBuildingB: "#9D174D",
     nearBuildingC: "#7C2D12",
+    foliageDark: "#0F291E",
+    foliageBright: "#14532D",
     roadTop: "#18181B",
     roadStripe: "#FFD700",
     sidewalk: "#A1A1AA",
@@ -109,6 +135,7 @@ const PALETTES: Record<RideTelemetrySnapshot["timeOfDay"], SkyPalette> = {
     sunGlow: "rgba(226, 232, 240, 0.25)",
     cloudFill: "#334155",
     hillsFar: "#090D16",
+    hillsMid: "#0B1914",
     craneColor: "#F97316",
     bridgeColor: "#334155",
     midBuilding: "#0F172A",
@@ -117,6 +144,8 @@ const PALETTES: Record<RideTelemetrySnapshot["timeOfDay"], SkyPalette> = {
     nearBuildingA: "#1E293B",
     nearBuildingB: "#312E81",
     nearBuildingC: "#3F3F46",
+    foliageDark: "#052E16",
+    foliageBright: "#064E3B",
     roadTop: "#09090B",
     roadStripe: "#FFD700",
     sidewalk: "#52525B",
@@ -127,14 +156,37 @@ const PALETTES: Record<RideTelemetrySnapshot["timeOfDay"], SkyPalette> = {
 const MAX_PARTICLES = 250;
 const TILE_WIDTH = 1600;
 const LAYER_HEIGHT = 420;
+const CALDECOTT_START_M = 800;
+const CALDECOTT_END_M = 1800;
+
+function resolveBiome(snapshot: RideTelemetrySnapshot): RideBiome {
+  switch (snapshot.routeId) {
+    case "lake-merritt-cruise":
+      return "lake-merritt";
+    case "alameda-shoreline":
+      return "alameda-coast";
+    case "san-pablo-taco":
+      return "san-pablo-night";
+    case "grizzly-peak-climb":
+    case "skyline-ridge":
+      return "hills-redwoods";
+    case "midnight-tunnel":
+      // Switch biome inside the opaque tunnel bore so emerging at 1800m reveals Orinda!
+      return snapshot.distanceM >= 1300 ? "orinda-suburbs" : "oakland-urban";
+    case "telegraph-coffee":
+    default:
+      return "oakland-urban";
+  }
+}
 
 /**
  * Neo-Brutalist side-view East Bay Canvas 2D renderer for RAN WHEN PARKED.
  *
- * Pre-renders tileable offscreen parallax layers (Port of Oakland cranes,
- * Bay Bridge, Tribune Tower, FOX Theater, Lake Merritt lights, East Bay
- * storefronts & palms) and renders the side-profile moped, dynamic road grade,
- * pooled exhaust smoke, heat shimmer, and speed lines at 60fps.
+ * Pre-renders region-specific tileable parallax layers for each East Bay area
+ * (Downtown Oakland, Lake Merritt, Alameda Island, San Pablo Night, Berkeley/
+ * Skyline Redwoods, and Orinda Valley), renders a 100%-opaque Caldecott Tunnel
+ * with smooth world-space entrance/exit portals, and delegates moped + rider
+ * rendering to the shared single-source-of-truth canvas renderer.
  */
 export class RideRenderer {
   private canvas: HTMLCanvasElement;
@@ -143,11 +195,7 @@ export class RideRenderer {
   private height = 460;
   private dpr = 1;
 
-  private farLayer: HTMLCanvasElement | null = null;
-  private midLayer: HTMLCanvasElement | null = null;
-  private nearLayer: HTMLCanvasElement | null = null;
-  private cachedTimeOfDay: RideTelemetrySnapshot["timeOfDay"] | null = null;
-  private layerDpr = 1;
+  private layerCache = new Map<string, ParallaxLayerSet>();
 
   private particles: SmokeParticle[] = [];
   private particleCursor = 0;
@@ -241,7 +289,10 @@ export class RideRenderer {
     this.height = h;
     this.dpr = dpr;
 
-    if (this.canvas.width !== Math.floor(w * dpr) || this.canvas.height !== Math.floor(h * dpr)) {
+    if (
+      this.canvas.width !== Math.floor(w * dpr) ||
+      this.canvas.height !== Math.floor(h * dpr)
+    ) {
       this.canvas.width = Math.floor(w * dpr);
       this.canvas.height = Math.floor(h * dpr);
     }
@@ -262,7 +313,7 @@ export class RideRenderer {
     const dt = Math.min(0.05, Math.max(0.001, dtSec));
     this.elapsedRenderSec += dt;
 
-    // V6: Detonation cylinder flash & stinger backfire pop timers
+    // Detonation cylinder flash & stinger backfire pop timers
     if (snapshot.detonationPulse) {
       this.detonationFlashSec = 0.14;
     } else {
@@ -289,15 +340,13 @@ export class RideRenderer {
     }
     this.prevThrottle = snapshot.throttle;
 
+    const biome = resolveBiome(snapshot);
     const targetLayerDpr = Math.min(this.dpr, 2);
-    if (
-      this.cachedTimeOfDay !== snapshot.timeOfDay ||
-      this.layerDpr !== targetLayerDpr
-    ) {
-      this.buildParallaxLayers(snapshot.timeOfDay, targetLayerDpr);
-      this.cachedTimeOfDay = snapshot.timeOfDay;
-      this.layerDpr = targetLayerDpr;
-    }
+    const layers = this.getOrBuildParallaxLayers(
+      biome,
+      snapshot.timeOfDay,
+      targetLayerDpr,
+    );
 
     // Trigger camera shake on seizure onset
     if (snapshot.seizeActive && !this.lastSeizeActive) {
@@ -306,7 +355,8 @@ export class RideRenderer {
     this.lastSeizeActive = snapshot.seizeActive;
 
     // Smooth grade transition & motion accumulation
-    this.smoothGrade += (snapshot.gradePct - this.smoothGrade) * Math.min(1, dt * 6);
+    this.smoothGrade +=
+      (snapshot.gradePct - this.smoothGrade) * Math.min(1, dt * 6);
     const metersPerSec = snapshot.speedMph * 0.44704;
     const wheelDelta = (metersPerSec * dt) / 0.24;
     this.wheelAngle += wheelDelta;
@@ -327,7 +377,8 @@ export class RideRenderer {
     const bikeScale = this.getBikeScale();
     const lanePos = Math.max(0, Math.min(1, snapshot.lanePos ?? 0));
     const tracks = this.getTrackMetrics(h, roadY);
-    const bikeLaneY = tracks.track0Y + lanePos * (tracks.track1Y - tracks.track0Y);
+    const bikeLaneY =
+      tracks.track0Y + lanePos * (tracks.track1Y - tracks.track0Y);
     const laneVel = (lanePos - this.prevLanePos) / dt;
     this.prevLanePos = lanePos;
     this.smoothSwerveTilt +=
@@ -340,51 +391,61 @@ export class RideRenderer {
     ctx.scale(this.dpr, this.dpr);
 
     // Camera shake offset
-    const shakeX = this.shakeAmp > 0 ? (Math.random() * 2 - 1) * this.shakeAmp : 0;
-    const shakeY = this.shakeAmp > 0 ? (Math.random() * 2 - 1) * this.shakeAmp : 0;
+    const shakeX =
+      this.shakeAmp > 0 ? (Math.random() * 2 - 1) * this.shakeAmp : 0;
+    const shakeY =
+      this.shakeAmp > 0 ? (Math.random() * 2 - 1) * this.shakeAmp : 0;
 
     // 1. Sky + Sun/Moon + Clouds/Stars
     this.drawSky(ctx, w, h, palette, snapshot.distanceM);
 
-    // 2. Parallax East Bay skyline layers (with damped camera shake)
+    // 2. Region-Specific Parallax Layers (Oakland, Lake Merritt, Alameda, San Pablo, Hills, Orinda)
     const layerScale = Math.max(0.75, Math.min(1.15, h / 460));
     const drawLayerH = LAYER_HEIGHT * layerScale;
     const layerTop = roadY - drawLayerH + 14 * layerScale;
 
-    this.drawTiledLayer(
-      ctx,
-      this.farLayer,
-      snapshot.distanceM * 1.6 - shakeX * 0.25,
-      layerTop + shakeY * 0.25,
-      drawLayerH,
-    );
-    this.drawTiledLayer(
-      ctx,
-      this.midLayer,
-      snapshot.distanceM * 4.4 - shakeX * 0.5,
-      layerTop + 10 * layerScale + shakeY * 0.5,
-      drawLayerH,
-    );
-    const nearLayerTop = layerTop + 16 * layerScale + shakeY * 0.75;
-    this.drawTiledLayer(
-      ctx,
-      this.nearLayer,
-      snapshot.distanceM * 9.8 - shakeX * 0.75,
-      nearLayerTop,
-      drawLayerH,
-    );
+    if (layers) {
+      this.drawTiledLayer(
+        ctx,
+        layers.far,
+        snapshot.distanceM * 1.6 - shakeX * 0.25,
+        layerTop + shakeY * 0.25,
+        drawLayerH,
+      );
+      this.drawTiledLayer(
+        ctx,
+        layers.mid,
+        snapshot.distanceM * 4.4 - shakeX * 0.5,
+        layerTop + 10 * layerScale + shakeY * 0.5,
+        drawLayerH,
+      );
+      const nearLayerTop = layerTop + 16 * layerScale + shakeY * 0.75;
+      this.drawTiledLayer(
+        ctx,
+        layers.near,
+        snapshot.distanceM * 9.8 - shakeX * 0.75,
+        nearLayerTop,
+        drawLayerH,
+      );
 
-    // Opaque ground skirt below nearLayer so steep +12% climbs never expose sky
-    const skirtTop = nearLayerTop + drawLayerH - 2;
-    if (skirtTop < h + 40) {
-      ctx.fillStyle = palette.roadTop;
-      ctx.fillRect(-24, skirtTop, w + 48, h + 40 - skirtTop);
+      // Opaque ground skirt below nearLayer so steep +12% climbs never expose sky
+      const skirtTop = nearLayerTop + drawLayerH - 2;
+      if (skirtTop < h + 40) {
+        ctx.fillStyle = palette.roadTop;
+        ctx.fillRect(-24, skirtTop, w + 48, h + 40 - skirtTop);
+      }
     }
 
-    // V5: Caldecott Tunnel atmospheric vault ceiling/wall overlay
-    const inCaldecottTunnel = this.isCaldecottTunnelActive(snapshot);
-    if (inCaldecottTunnel) {
-      this.drawCaldecottTunnelOverlay(ctx, w, h, roadY, snapshot.distanceM);
+    // 2B. Seamless World-Space Caldecott Tunnel (100% opaque — zero buildings bleed through!)
+    if (snapshot.routeId === "midnight-tunnel") {
+      this.drawCaldecottTunnelWorld(
+        ctx,
+        w,
+        h,
+        roadY,
+        bikeX + shakeX,
+        snapshot.distanceM,
+      );
     }
 
     // 3. Dynamic Road Grade World (tilted around moped ground contact)
@@ -397,10 +458,11 @@ export class RideRenderer {
         : 0;
     const bounce =
       snapshot.speedMph > 2
-        ? Math.sin(this.elapsedRenderSec * 18) * Math.min(1.6, snapshot.speedMph * 0.04)
+        ? Math.sin(this.elapsedRenderSec * 18) *
+          Math.min(1.6, snapshot.speedMph * 0.04)
         : 0;
 
-    const exhaustTip = this.getExhaustTipOffset(snapshot.exhaustVisual);
+    const exhaustTip = getSharedExhaustTipOffset(snapshot.exhaustVisual);
     const localTipX = exhaustTip.x * effectiveScale;
     const localTipY = (exhaustTip.y + bounce) * effectiveScale + bikeLaneY;
     const cosG = Math.cos(gradeRad);
@@ -412,7 +474,16 @@ export class RideRenderer {
     ctx.translate(bikeX + shakeX, roadY + shakeY);
     ctx.rotate(gradeRad);
 
-    this.drawRoadAndHazards(ctx, w, h, bikeX, palette, snapshot, tracks, lanePos);
+    this.drawRoadAndHazards(
+      ctx,
+      w,
+      h,
+      bikeX,
+      palette,
+      snapshot,
+      tracks,
+      lanePos,
+    );
 
     // Skid marks behind rear tire if seizing/locked while moving (not pedaling home)
     if (
@@ -437,7 +508,7 @@ export class RideRenderer {
       gradeRad,
     );
 
-    // 5. Side-View Moped, Rider & Heat Shimmer in road-tilted space
+    // 5. Shared Side-View Moped, Rider & Heat Shimmer in road-tilted space
     ctx.save();
     ctx.translate(bikeX + shakeX, roadY + shakeY);
     ctx.rotate(gradeRad);
@@ -445,31 +516,58 @@ export class RideRenderer {
     if (Math.abs(this.smoothSwerveTilt) > 0.002) {
       ctx.rotate(this.smoothSwerveTilt * 0.05);
     }
-    if (effectiveScale !== 1) {
-      ctx.scale(effectiveScale, effectiveScale);
-    }
 
-    this.drawMopedAndRider(
-      ctx,
-      snapshot,
+    drawSharedMopedCanvas(ctx, {
+      make: snapshot.bikeMake,
+      colorHex: snapshot.bikeColorHex,
+      accentHex: snapshot.bikeAccentHex,
+      cylinderVisual: snapshot.cylinderVisual,
+      exhaustVisual: snapshot.exhaustVisual,
+      airFilterVisual: snapshot.airFilterVisual ?? "stock",
+      wheelAngle: this.wheelAngle,
+      rearWheelAngle: this.rearWheelAngle,
+      pedalAngle: this.pedalAngle,
+      isNight: palette.isNight,
+      scale: effectiveScale,
       bounce,
       engineVib,
-      palette.isNight,
-    );
-
-    // Heat Shimmer off cylinder head when CHT > 180C
-    if (snapshot.chtC > 180) {
-      this.drawHeatShimmer(ctx, snapshot.chtC, bounce);
-    }
+      chtC: snapshot.chtC,
+      showHeatShimmer: true,
+      elapsedSec: this.elapsedRenderSec,
+      detonationFlashSec: this.detonationFlashSec,
+      backfireTimerSec: this.backfireTimerSec,
+      tuck: snapshot.tuck,
+      pedaling: snapshot.pedaling,
+      choke: snapshot.choke,
+      clutchPulled: snapshot.clutchPulled,
+      killSwitchActive: snapshot.stallReason === "kill-switch",
+    });
 
     ctx.restore();
 
-    // 6. Speed lines above 25 MPH
-    if (snapshot.speedMph > 25) {
-      this.drawSpeedLines(ctx, w, h, snapshot.speedMph, snapshot.powerbandActive);
+    // 5B. Foreground Caldecott Tunnel ceiling arch lip so rider feels enclosed
+    if (snapshot.routeId === "midnight-tunnel") {
+      this.drawCaldecottForegroundCanopy(
+        ctx,
+        w,
+        h,
+        bikeX + shakeX,
+        snapshot.distanceM,
+      );
     }
 
-    // Subtle grade badge vignette on extreme climbs
+    // 6. Speed lines above 25 MPH
+    if (snapshot.speedMph > 25) {
+      this.drawSpeedLines(
+        ctx,
+        w,
+        h,
+        snapshot.speedMph,
+        snapshot.powerbandActive,
+      );
+    }
+
+    // Subtle seizure vignette
     if (snapshot.seizeActive) {
       ctx.fillStyle = "rgba(220, 38, 38, 0.14)";
       ctx.fillRect(0, 0, w, h);
@@ -479,9 +577,7 @@ export class RideRenderer {
   }
 
   destroy(): void {
-    this.farLayer = null;
-    this.midLayer = null;
-    this.nearLayer = null;
+    this.layerCache.clear();
     this.ctx = null;
   }
 
@@ -505,107 +601,223 @@ export class RideRenderer {
     this.fontsResolved = Boolean(bangers || russo);
   }
 
-  private isCaldecottTunnelActive(snapshot: RideTelemetrySnapshot): boolean {
-    if (snapshot.routeId !== "midnight-tunnel" || !snapshot.landmark) {
-      return false;
-    }
-    const lm = snapshot.landmark.toLowerCase();
-    return (
-      lm.includes("caldecott") ||
-      lm.includes("bore") ||
-      (lm.includes("tunnel") && !lm.includes("approach"))
-    );
-  }
-
-  private drawCaldecottTunnelOverlay(
+  /**
+   * World-space Caldecott Tunnel:
+   * - Entrance portal smoothly approaches from the right at 800m.
+   * - Interior is 100% opaque from y=-40 to y=h+80 so ZERO buildings/sky ever show through.
+   * - Exit portal smoothly opens back out into Orinda's rolling hills at 1800m.
+   */
+  private drawCaldecottTunnelWorld(
     ctx: CanvasRenderingContext2D,
     w: number,
     h: number,
     roadY: number,
+    bikeX: number,
     distanceM: number,
   ): void {
     const pxPerMeter = this.getPxPerMeter();
-    const ceilingBottom = Math.max(46, Math.round(h * 0.22));
-    const wallBottom = roadY - 24;
+    const enterX = bikeX + (CALDECOTT_START_M - distanceM) * pxPerMeter;
+    const exitX = bikeX + (CALDECOTT_END_M - distanceM) * pxPerMeter;
 
-    ctx.save();
+    // Completely off-screen? Skip.
+    if (enterX > w + 180 || exitX < -180) return;
 
-    // Atmospheric dark concrete tunnel wall behind road & sidewalk
-    const wallGrad = ctx.createLinearGradient(0, ceilingBottom, 0, wallBottom);
-    wallGrad.addColorStop(0, "rgba(9, 9, 11, 0.94)");
-    wallGrad.addColorStop(1, "rgba(24, 24, 27, 0.88)");
-    ctx.fillStyle = wallGrad;
-    ctx.fillRect(0, ceilingBottom, w, Math.max(0, wallBottom - ceilingBottom));
+    const ceilingBottom = Math.max(46, Math.round(h * 0.21));
+    const wallBottom = roadY + 48; // extends well below roadY so zero gap ever opens!
+    const tileTop = roadY - 58;
 
-    // Scrolling concrete tunnel wall ribs & tile band
-    const ribSpacing = 120;
-    const ribOffset = (distanceM * pxPerMeter) % ribSpacing;
-    ctx.fillStyle = "rgba(39, 39, 42, 0.72)";
-    for (let x = -ribOffset; x < w + ribSpacing; x += ribSpacing) {
-      ctx.fillRect(x, ceilingBottom, 12, Math.max(0, wallBottom - ceilingBottom));
+    const tunnelLeft = Math.max(-40, enterX);
+    const tunnelRight = Math.min(w + 40, exitX);
+
+    // 1. 100% OPAQUE TUNNEL INTERIOR clipped strictly to [tunnelLeft, tunnelRight]
+    if (tunnelRight > tunnelLeft) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(tunnelLeft, -40, tunnelRight - tunnelLeft, h + 120);
+      ctx.clip();
+
+      // Solid opaque dark concrete backing (blocks 100% of background buildings/sky!)
+      const wallGrad = ctx.createLinearGradient(0, ceilingBottom, 0, wallBottom);
+      wallGrad.addColorStop(0, "#09090B");
+      wallGrad.addColorStop(0.35, "#18181B");
+      wallGrad.addColorStop(1, "#27272A");
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(tunnelLeft, -40, tunnelRight - tunnelLeft, h + 120);
+
+      // Scrolling concrete structural wall ribs
+      const ribSpacing = 120;
+      const ribOffset = (distanceM * pxPerMeter) % ribSpacing;
+      ctx.fillStyle = "#202024";
       ctx.strokeStyle = "#09090B";
       ctx.lineWidth = 2;
-      ctx.strokeRect(x, ceilingBottom, 12, Math.max(0, wallBottom - ceilingBottom));
-    }
+      for (let x = -ribOffset - ribSpacing; x < w + ribSpacing; x += ribSpacing) {
+        if (x + 14 < tunnelLeft || x > tunnelRight) continue;
+        ctx.fillRect(x, ceilingBottom, 14, wallBottom - ceilingBottom);
+        ctx.strokeRect(x, ceilingBottom, 14, wallBottom - ceilingBottom);
+      }
 
-    // Lower tile wainscot strip along tunnel wall
-    const tileH = 38;
-    if (wallBottom - tileH > ceilingBottom) {
-      ctx.fillStyle = "#27272A";
-      ctx.fillRect(0, wallBottom - tileH, w, tileH);
+      // Lower glazed tile wainscot band (extends down below sidewalk & road deck)
+      ctx.fillStyle = "#333338";
+      ctx.fillRect(tunnelLeft, tileTop, tunnelRight - tunnelLeft, wallBottom - tileTop);
       ctx.strokeStyle = "#09090B";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(0, wallBottom - tileH);
-      ctx.lineTo(w, wallBottom - tileH);
+      ctx.moveTo(tunnelLeft, tileTop);
+      ctx.lineTo(tunnelRight, tileTop);
       ctx.stroke();
+
+      // Reflective yellow safety stripe along tunnel wainscot
+      ctx.fillStyle = "#F59E0B";
+      ctx.fillRect(tunnelLeft, tileTop + 6, tunnelRight - tunnelLeft, 4);
+
+      // Vaulted dark ceiling canopy
+      ctx.fillStyle = "#09090B";
+      ctx.fillRect(tunnelLeft, -40, tunnelRight - tunnelLeft, ceilingBottom + 40);
+      ctx.fillStyle = "#18181B";
+      ctx.fillRect(tunnelLeft, ceilingBottom - 10, tunnelRight - tunnelLeft, 10);
+      ctx.strokeStyle = "#F59E0B";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(tunnelLeft, ceilingBottom);
+      ctx.lineTo(tunnelRight, ceilingBottom);
+      ctx.stroke();
+
+      // Overhead warm sodium lights + light cones
+      const lampSpacing = 175;
+      const lampOffset = (distanceM * pxPerMeter) % lampSpacing;
+      for (let i = -1; i * lampSpacing < w + lampSpacing; i++) {
+        const lx = i * lampSpacing - lampOffset;
+        if (lx + 90 < tunnelLeft || lx - 90 > tunnelRight) continue;
+        const strobe =
+          0.78 +
+          0.22 * Math.sin(this.elapsedRenderSec * 12 + (lx + distanceM) * 0.04);
+
+        const cone = ctx.createLinearGradient(lx, ceilingBottom, lx, roadY);
+        cone.addColorStop(0, `rgba(251, 146, 60, ${0.34 * strobe})`);
+        cone.addColorStop(0.55, `rgba(245, 158, 11, ${0.12 * strobe})`);
+        cone.addColorStop(1, "rgba(245, 158, 11, 0)");
+        ctx.fillStyle = cone;
+        ctx.beginPath();
+        ctx.moveTo(lx - 18, ceilingBottom);
+        ctx.lineTo(lx + 18, ceilingBottom);
+        ctx.lineTo(lx + 74, roadY);
+        ctx.lineTo(lx - 74, roadY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#27272A";
+        ctx.strokeStyle = "#09090B";
+        ctx.lineWidth = 2;
+        ctx.fillRect(lx - 18, ceilingBottom - 11, 36, 10);
+        ctx.strokeRect(lx - 18, ceilingBottom - 11, 36, 10);
+
+        ctx.fillStyle = `rgba(253, 186, 116, ${0.84 + 0.16 * strobe})`;
+        ctx.fillRect(lx - 13, ceilingBottom - 5, 26, 5);
+      }
+
+      ctx.restore();
     }
 
-    // Dark vaulted concrete ceiling canopy
-    ctx.fillStyle = "#09090B";
-    ctx.fillRect(0, 0, w, ceilingBottom);
-    ctx.fillStyle = "#18181B";
-    ctx.fillRect(0, ceilingBottom - 10, w, 10);
-    ctx.strokeStyle = "#F59E0B";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, ceilingBottom);
-    ctx.lineTo(w, ceilingBottom);
-    ctx.stroke();
-
-    // Strobing warm orange sodium overhead ceiling fixtures scrolling overhead
-    const lampSpacing = 175;
-    const lampOffset = (distanceM * pxPerMeter) % lampSpacing;
-    for (let i = -1; i * lampSpacing < w + lampSpacing; i++) {
-      const lx = i * lampSpacing - lampOffset;
-      const strobe =
-        0.74 + 0.26 * Math.sin(this.elapsedRenderSec * 14 + (lx + distanceM) * 0.04);
-
-      // Overhead sodium light cone
-      const cone = ctx.createLinearGradient(lx, ceilingBottom, lx, wallBottom);
-      cone.addColorStop(0, `rgba(251, 146, 60, ${0.34 * strobe})`);
-      cone.addColorStop(0.55, `rgba(245, 158, 11, ${0.12 * strobe})`);
-      cone.addColorStop(1, "rgba(245, 158, 11, 0)");
-      ctx.fillStyle = cone;
+    // 2. ART-DECO ENTRANCE PORTAL & HILLSIDE SLOPE at enterX (800m)
+    if (enterX > -140 && enterX < w + 180) {
+      ctx.save();
+      // Steep Oakland Hills rocky mountainside rising into the tunnel bore
+      ctx.fillStyle = "#0B1310";
+      ctx.strokeStyle = "#09090B";
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(lx - 18, ceilingBottom);
-      ctx.lineTo(lx + 18, ceilingBottom);
-      ctx.lineTo(lx + 72, wallBottom);
-      ctx.lineTo(lx - 72, wallBottom);
+      ctx.moveTo(enterX - 140, roadY + 20);
+      ctx.quadraticCurveTo(enterX - 55, ceilingBottom + 40, enterX - 8, -20);
+      ctx.lineTo(enterX + 42, -20);
+      ctx.lineTo(enterX + 42, ceilingBottom);
+      ctx.lineTo(enterX, ceilingBottom);
+      ctx.lineTo(enterX, roadY + 20);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
 
-      // Fixture housing & warm bulb bar
-      ctx.fillStyle = "#27272A";
-      ctx.strokeStyle = "#09090B";
+      // Concrete Art-Deco Portal Pylon
+      ctx.fillStyle = "#52525B";
+      ctx.fillRect(enterX - 22, 0, 26, roadY + 24);
+      ctx.strokeRect(enterX - 22, 0, 26, roadY + 24);
+
+      // Stepped concrete header lintel
+      ctx.fillStyle = "#71717A";
+      ctx.fillRect(enterX - 30, ceilingBottom - 26, 44, 28);
+      ctx.strokeRect(enterX - 30, ceilingBottom - 26, 44, 28);
+
+      // Iconic Caldecott Tunnel plaque & green lane indicator
+      ctx.fillStyle = "#09090B";
+      ctx.fillRect(enterX - 82, ceilingBottom - 44, 104, 22);
+      ctx.strokeStyle = "#F59E0B";
       ctx.lineWidth = 2;
-      ctx.fillRect(lx - 18, ceilingBottom - 11, 36, 10);
-      ctx.strokeRect(lx - 18, ceilingBottom - 11, 36, 10);
+      ctx.strokeRect(enterX - 82, ceilingBottom - 44, 104, 22);
+      ctx.fillStyle = "#FFD700";
+      ctx.font = `900 10px ${this.fontRusso}`;
+      ctx.textAlign = "center";
+      ctx.fillText("CALDECOTT BORE", enterX - 30, ceilingBottom - 29);
 
-      ctx.fillStyle = `rgba(253, 186, 116, ${0.82 + 0.18 * strobe})`;
-      ctx.fillRect(lx - 13, ceilingBottom - 5, 26, 5);
+      // Green open-bore arrow light
+      ctx.fillStyle = "#22C55E";
+      ctx.beginPath();
+      ctx.arc(enterX - 9, ceilingBottom - 12, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
+    // 3. ORINDA EXIT PORTAL & HILLSIDE SLOPE at exitX (1800m)
+    if (exitX > -140 && exitX < w + 180) {
+      ctx.save();
+      // Subtle moonlit valley glow spilling into the last 60px of the bore
+      const glow = ctx.createLinearGradient(exitX - 90, 0, exitX + 24, 0);
+      glow.addColorStop(0, "rgba(148, 163, 184, 0)");
+      glow.addColorStop(1, "rgba(226, 232, 240, 0.22)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(exitX - 90, ceilingBottom, 114, roadY - ceilingBottom);
+
+      // Concrete Exit Portal Pylon
+      ctx.fillStyle = "#52525B";
+      ctx.strokeStyle = "#09090B";
+      ctx.lineWidth = 3;
+      ctx.fillRect(exitX - 4, 0, 24, roadY + 24);
+      ctx.strokeRect(exitX - 4, 0, 24, roadY + 24);
+
+      // Green Hwy 24 Orinda Exit sign mounted on exit portal
+      ctx.fillStyle = "#065F46";
+      ctx.strokeStyle = "#E4E4E7";
+      ctx.lineWidth = 2;
+      ctx.fillRect(exitX - 18, ceilingBottom - 44, 102, 24);
+      ctx.strokeRect(exitX - 18, ceilingBottom - 44, 102, 24);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = `900 10px ${this.fontRusso}`;
+      ctx.textAlign = "center";
+      ctx.fillText("ORINDA • HWY 24", exitX + 33, ceilingBottom - 28);
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Subtle foreground top-edge ceiling lip drawn over the scene while inside the bore
+   * so the entrance/exit transition feels physically enveloping.
+   */
+  private drawCaldecottForegroundCanopy(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    bikeX: number,
+    distanceM: number,
+  ): void {
+    const pxPerMeter = this.getPxPerMeter();
+    const enterX = bikeX + (CALDECOTT_START_M - distanceM) * pxPerMeter;
+    const exitX = bikeX + (CALDECOTT_END_M - distanceM) * pxPerMeter;
+    const left = Math.max(0, enterX);
+    const right = Math.min(w, exitX);
+    if (right <= left) return;
+
+    const lipH = Math.max(12, Math.round(h * 0.045));
+    ctx.save();
+    ctx.fillStyle = "rgba(9, 9, 11, 0.85)";
+    ctx.fillRect(left, 0, right - left, lipH);
     ctx.restore();
   }
 
@@ -639,16 +851,14 @@ export class RideRenderer {
     ctx.stroke();
 
     if (palette.isNight) {
-      // Crisp geometric stars
       ctx.fillStyle = "#FEF08A";
       for (let i = 0; i < 24; i++) {
-        const sx = ((i * 197 + 41) % w);
-        const sy = ((i * 89 + 23) % (h * 0.42));
+        const sx = (i * 197 + 41) % w;
+        const sy = (i * 89 + 23) % (h * 0.42);
         const twinkle = 1.5 + Math.sin(this.elapsedRenderSec * 2.5 + i) * 0.8;
         ctx.fillRect(sx, sy, twinkle * 2, twinkle * 2);
       }
     } else {
-      // Stylized neo-brutalist drifting clouds
       const drift = (distanceM * 0.4 + this.elapsedRenderSec * 6) % (w + 260);
       for (let i = 0; i < 3; i++) {
         const cx = ((w + 200 - drift + i * (w * 0.38)) % (w + 260)) - 130;
@@ -669,325 +879,915 @@ export class RideRenderer {
     }
   }
 
-  private buildParallaxLayers(
+  private getOrBuildParallaxLayers(
+    biome: RideBiome,
     timeOfDay: RideTelemetrySnapshot["timeOfDay"],
     dpr: number,
-  ): void {
-    if (typeof document === "undefined") return;
-    const p = PALETTES[timeOfDay];
+  ): ParallaxLayerSet | null {
+    if (typeof document === "undefined") return null;
     const layerDpr = Math.min(dpr, 2);
+    const key = `${biome}|${timeOfDay}|${layerDpr}`;
+    const existing = this.layerCache.get(key);
+    if (existing) return existing;
 
-    // ── FAR LAYER: East Bay Hills + Port of Oakland Cranes + Bay Bridge ──
-    const far = document.createElement("canvas");
-    far.width = Math.round(TILE_WIDTH * layerDpr);
-    far.height = Math.round(LAYER_HEIGHT * layerDpr);
-    const fctx = far.getContext("2d");
-    if (fctx) {
-      fctx.scale(layerDpr, layerDpr);
-      // Rolling Grizzly Peak / Oakland Hills (exact 2*PI periodic frequencies, ridge-only stroke)
-      const ridgeY = (x: number) =>
-        LAYER_HEIGHT -
-        165 -
-        Math.sin((x / TILE_WIDTH) * Math.PI * 2) * 48 -
-        Math.cos((x / TILE_WIDTH) * Math.PI * 4) * 26;
+    const built = this.buildBiomeLayers(biome, timeOfDay, layerDpr);
+    if (this.layerCache.size > 10) {
+      this.layerCache.clear();
+    }
+    this.layerCache.set(key, built);
+    return built;
+  }
 
-      fctx.fillStyle = p.hillsFar;
-      fctx.beginPath();
-      fctx.moveTo(0, LAYER_HEIGHT);
-      for (let x = 0; x <= TILE_WIDTH; x += 40) {
-        fctx.lineTo(x, ridgeY(x));
-      }
-      fctx.lineTo(TILE_WIDTH, LAYER_HEIGHT);
-      fctx.closePath();
-      fctx.fill();
+  private createOffscreen(layerDpr: number): {
+    canvas: HTMLCanvasElement;
+    ctx: CanvasRenderingContext2D | null;
+  } {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(TILE_WIDTH * layerDpr);
+    canvas.height = Math.round(LAYER_HEIGHT * layerDpr);
+    const ctx = canvas.getContext("2d");
+    if (ctx) ctx.scale(layerDpr, layerDpr);
+    return { canvas, ctx };
+  }
 
-      fctx.strokeStyle = "#09090B";
-      fctx.lineWidth = 3;
-      fctx.beginPath();
-      fctx.moveTo(0, ridgeY(0));
-      for (let x = 40; x <= TILE_WIDTH; x += 40) {
-        fctx.lineTo(x, ridgeY(x));
-      }
-      fctx.stroke();
+  private buildBiomeLayers(
+    biome: RideBiome,
+    timeOfDay: RideTelemetrySnapshot["timeOfDay"],
+    layerDpr: number,
+  ): ParallaxLayerSet {
+    const p = PALETTES[timeOfDay];
+    const far = this.createOffscreen(layerDpr);
+    const mid = this.createOffscreen(layerDpr);
+    const near = this.createOffscreen(layerDpr);
 
-      // Radio mast on Grizzly Peak
-      fctx.strokeStyle = "#09090B";
-      fctx.lineWidth = 3;
-      fctx.beginPath();
-      fctx.moveTo(395, 195);
-      fctx.lineTo(395, 145);
-      fctx.stroke();
-      fctx.fillStyle = "#EF4444";
-      fctx.beginPath();
-      fctx.arc(395, 143, 4, 0, Math.PI * 2);
-      fctx.fill();
-
-      // Bay Bridge towers & suspension cables
-      fctx.strokeStyle = p.bridgeColor;
-      fctx.lineWidth = 4;
-      const bridgeTowers = [640, 860];
-      for (const tx of bridgeTowers) {
-        fctx.fillStyle = p.bridgeColor;
-        fctx.strokeStyle = "#09090B";
-        fctx.lineWidth = 2.5;
-        fctx.fillRect(tx - 6, 175, 12, 165);
-        fctx.strokeRect(tx - 6, 175, 12, 165);
-        fctx.fillRect(tx - 12, 205, 24, 6);
-        fctx.fillRect(tx - 12, 245, 24, 6);
-      }
-      fctx.strokeStyle = p.bridgeColor;
-      fctx.lineWidth = 2.5;
-      fctx.beginPath();
-      fctx.moveTo(520, 290);
-      fctx.quadraticCurveTo(580, 275, 640, 180);
-      fctx.quadraticCurveTo(750, 265, 860, 180);
-      fctx.quadraticCurveTo(920, 275, 980, 290);
-      fctx.stroke();
-
-      // Port of Oakland Container Cranes (iconic orange/red A-frames)
-      const craneXs = [110, 220, 1140, 1270];
-      for (const cx of craneXs) {
-        fctx.strokeStyle = "#09090B";
-        fctx.fillStyle = p.craneColor;
-        fctx.lineWidth = 2.5;
-        // Boom arm
-        fctx.beginPath();
-        fctx.rect(cx - 42, 212, 108, 9);
-        fctx.fill();
-        fctx.stroke();
-        // Legs
-        fctx.fillRect(cx - 12, 212, 8, 125);
-        fctx.strokeRect(cx - 12, 212, 8, 125);
-        fctx.fillRect(cx + 18, 212, 8, 125);
-        fctx.strokeRect(cx + 18, 212, 8, 125);
-        // Top A-frame
-        fctx.beginPath();
-        fctx.moveTo(cx - 10, 212);
-        fctx.lineTo(cx + 6, 178);
-        fctx.lineTo(cx + 22, 212);
-        fctx.stroke();
+    if (far.ctx && mid.ctx && near.ctx) {
+      switch (biome) {
+        case "hills-redwoods":
+          this.paintHillsRedwoods(far.ctx, mid.ctx, near.ctx, p);
+          break;
+        case "orinda-suburbs":
+          this.paintOrindaSuburbs(far.ctx, mid.ctx, near.ctx, p);
+          break;
+        case "lake-merritt":
+          this.paintLakeMerritt(far.ctx, mid.ctx, near.ctx, p);
+          break;
+        case "alameda-coast":
+          this.paintAlamedaCoast(far.ctx, mid.ctx, near.ctx, p);
+          break;
+        case "san-pablo-night":
+          this.paintSanPabloNight(far.ctx, mid.ctx, near.ctx, p);
+          break;
+        case "oakland-urban":
+        default:
+          this.paintOaklandUrban(far.ctx, mid.ctx, near.ctx, p);
+          break;
       }
     }
-    this.farLayer = far;
 
-    // ── MID LAYER: Tribune Tower, FOX Theater Marquee, Lake Merritt Lights ──
-    const mid = document.createElement("canvas");
-    mid.width = Math.round(TILE_WIDTH * layerDpr);
-    mid.height = Math.round(LAYER_HEIGHT * layerDpr);
-    const mctx = mid.getContext("2d");
-    if (mctx) {
-      mctx.scale(layerDpr, layerDpr);
-      // Generic downtown Oakland silhouette blocks
-      const blocks = [
-        { x: 40, w: 90, h: 150 },
-        { x: 145, w: 72, h: 195 },
-        { x: 470, w: 110, h: 140 },
-        { x: 960, w: 96, h: 175 },
-        { x: 1380, w: 120, h: 155 },
-      ];
-      for (const b of blocks) {
-        mctx.fillStyle = p.midBuilding;
-        mctx.strokeStyle = "#09090B";
-        mctx.lineWidth = 3;
-        mctx.fillRect(b.x, LAYER_HEIGHT - b.h, b.w, b.h);
-        mctx.strokeRect(b.x, LAYER_HEIGHT - b.h, b.w, b.h);
-        mctx.fillStyle = p.midWindow;
-        for (let wy = LAYER_HEIGHT - b.h + 18; wy < LAYER_HEIGHT - 45; wy += 22) {
-          for (let wx = b.x + 14; wx < b.x + b.w - 18; wx += 22) {
-            if ((wx + wy) % 3 !== 0 || p.isNight) {
-              mctx.fillRect(wx, wy, 10, 12);
-            }
+    return { far: far.canvas, mid: mid.canvas, near: near.canvas };
+  }
+
+  private paintHillRidge(
+    ctx: CanvasRenderingContext2D,
+    baseH: number,
+    ampA: number,
+    ampB: number,
+    fill: string,
+    phase = 0,
+  ): void {
+    const ridgeY = (x: number) =>
+      LAYER_HEIGHT -
+      baseH -
+      Math.sin((x / TILE_WIDTH) * Math.PI * 2 + phase) * ampA -
+      Math.cos((x / TILE_WIDTH) * Math.PI * 4 + phase) * ampB;
+
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(0, LAYER_HEIGHT);
+    for (let x = 0; x <= TILE_WIDTH; x += 40) {
+      ctx.lineTo(x, ridgeY(x));
+    }
+    ctx.lineTo(TILE_WIDTH, LAYER_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "#09090B";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, ridgeY(0));
+    for (let x = 40; x <= TILE_WIDTH; x += 40) {
+      ctx.lineTo(x, ridgeY(x));
+    }
+    ctx.stroke();
+  }
+
+  private paintRedwoodTree(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    height: number,
+    width: number,
+    fill: string,
+  ): void {
+    const topY = LAYER_HEIGHT - height;
+    ctx.fillStyle = "#451A03";
+    ctx.strokeStyle = "#09090B";
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(x - 6, LAYER_HEIGHT - height * 0.35, 12, height * 0.35);
+    ctx.strokeRect(x - 6, LAYER_HEIGHT - height * 0.35, 12, height * 0.35);
+
+    ctx.fillStyle = fill;
+    for (let tier = 0; tier < 4; tier++) {
+      const tTop = topY + tier * (height * 0.18);
+      const tBot = Math.min(LAYER_HEIGHT - 16, topY + (tier + 1.45) * (height * 0.22));
+      const halfW = width * (0.35 + tier * 0.22);
+      ctx.beginPath();
+      ctx.moveTo(x, tTop);
+      ctx.lineTo(x - halfW, tBot);
+      ctx.lineTo(x + halfW, tBot);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  private paintOakTree(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    height: number,
+    crownR: number,
+    fill: string,
+  ): void {
+    ctx.fillStyle = "#451A03";
+    ctx.strokeStyle = "#09090B";
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(x - 6, LAYER_HEIGHT - height * 0.55, 12, height * 0.55);
+    ctx.strokeRect(x - 6, LAYER_HEIGHT - height * 0.55, 12, height * 0.55);
+
+    const cy = LAYER_HEIGHT - height * 0.65;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(x - crownR * 0.55, cy + 8, crownR * 0.68, 0, Math.PI * 2);
+    ctx.arc(x + crownR * 0.55, cy + 6, crownR * 0.64, 0, Math.PI * 2);
+    ctx.arc(x, cy - 8, crownR * 0.82, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  private paintPalmTree(
+    ctx: CanvasRenderingContext2D,
+    px: number,
+    isNight: boolean,
+  ): void {
+    ctx.strokeStyle = "#09090B";
+    ctx.fillStyle = "#78350F";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(px - 7, LAYER_HEIGHT);
+    ctx.quadraticCurveTo(px - 2, LAYER_HEIGHT - 95, px + 5, LAYER_HEIGHT - 175);
+    ctx.lineTo(px + 13, LAYER_HEIGHT - 175);
+    ctx.quadraticCurveTo(px + 8, LAYER_HEIGHT - 95, px + 7, LAYER_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isNight ? "#065F46" : "#16A34A";
+    const frondAngles = [-2.5, -1.8, -1.1, -0.4, 0.3, 0.9];
+    for (const ang of frondAngles) {
+      ctx.save();
+      ctx.translate(px + 9, LAYER_HEIGHT - 176);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.ellipse(24, 0, 26, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /** BIOME 1: Downtown Oakland (Telegraph Coffee Run & Midnight Tunnel approach) */
+  private paintOaklandUrban(
+    fctx: CanvasRenderingContext2D,
+    mctx: CanvasRenderingContext2D,
+    nctx: CanvasRenderingContext2D,
+    p: SkyPalette,
+  ): void {
+    this.paintHillRidge(fctx, 165, 48, 26, p.hillsFar);
+
+    // Radio mast on Grizzly Peak
+    fctx.strokeStyle = "#09090B";
+    fctx.lineWidth = 3;
+    fctx.beginPath();
+    fctx.moveTo(395, 195);
+    fctx.lineTo(395, 145);
+    fctx.stroke();
+    fctx.fillStyle = "#EF4444";
+    fctx.beginPath();
+    fctx.arc(395, 143, 4, 0, Math.PI * 2);
+    fctx.fill();
+
+    // Bay Bridge towers & suspension cables
+    for (const tx of [640, 860]) {
+      fctx.fillStyle = p.bridgeColor;
+      fctx.strokeStyle = "#09090B";
+      fctx.lineWidth = 2.5;
+      fctx.fillRect(tx - 6, 175, 12, 165);
+      fctx.strokeRect(tx - 6, 175, 12, 165);
+      fctx.fillRect(tx - 12, 205, 24, 6);
+      fctx.fillRect(tx - 12, 245, 24, 6);
+    }
+    fctx.strokeStyle = p.bridgeColor;
+    fctx.lineWidth = 2.5;
+    fctx.beginPath();
+    fctx.moveTo(520, 290);
+    fctx.quadraticCurveTo(580, 275, 640, 180);
+    fctx.quadraticCurveTo(750, 265, 860, 180);
+    fctx.quadraticCurveTo(920, 275, 980, 290);
+    fctx.stroke();
+
+    // Port of Oakland Container Cranes
+    for (const cx of [110, 220, 1140, 1270]) {
+      fctx.strokeStyle = "#09090B";
+      fctx.fillStyle = p.craneColor;
+      fctx.lineWidth = 2.5;
+      fctx.fillRect(cx - 42, 212, 108, 9);
+      fctx.strokeRect(cx - 42, 212, 108, 9);
+      fctx.fillRect(cx - 12, 212, 8, 125);
+      fctx.strokeRect(cx - 12, 212, 8, 125);
+      fctx.fillRect(cx + 18, 212, 8, 125);
+      fctx.strokeRect(cx + 18, 212, 8, 125);
+      fctx.beginPath();
+      fctx.moveTo(cx - 10, 212);
+      fctx.lineTo(cx + 6, 178);
+      fctx.lineTo(cx + 22, 212);
+      fctx.stroke();
+    }
+
+    // MID: Downtown Oakland blocks + Tribune Tower + FOX Theater
+    const blocks = [
+      { x: 40, w: 90, h: 150 },
+      { x: 145, w: 72, h: 195 },
+      { x: 470, w: 110, h: 140 },
+      { x: 720, w: 115, h: 165 },
+      { x: 960, w: 96, h: 175 },
+      { x: 1380, w: 120, h: 155 },
+    ];
+    for (const b of blocks) {
+      mctx.fillStyle = p.midBuilding;
+      mctx.strokeStyle = "#09090B";
+      mctx.lineWidth = 3;
+      mctx.fillRect(b.x, LAYER_HEIGHT - b.h, b.w, b.h);
+      mctx.strokeRect(b.x, LAYER_HEIGHT - b.h, b.w, b.h);
+      mctx.fillStyle = p.midWindow;
+      for (let wy = LAYER_HEIGHT - b.h + 18; wy < LAYER_HEIGHT - 45; wy += 22) {
+        for (let wx = b.x + 14; wx < b.x + b.w - 18; wx += 22) {
+          if ((wx + wy) % 3 !== 0 || p.isNight) {
+            mctx.fillRect(wx, wy, 10, 12);
           }
         }
       }
+    }
 
-      // Oakland Tribune Tower (x ~ 270)
-      const tx = 270;
-      mctx.fillStyle = "#9A3412";
+    // Oakland Tribune Tower
+    const tx = 270;
+    mctx.fillStyle = "#9A3412";
+    mctx.strokeStyle = "#09090B";
+    mctx.lineWidth = 3;
+    mctx.fillRect(tx, LAYER_HEIGHT - 220, 74, 220);
+    mctx.strokeRect(tx, LAYER_HEIGHT - 220, 74, 220);
+    mctx.fillStyle = "#10B981";
+    mctx.fillRect(tx + 14, LAYER_HEIGHT - 268, 46, 48);
+    mctx.strokeRect(tx + 14, LAYER_HEIGHT - 268, 46, 48);
+    mctx.beginPath();
+    mctx.moveTo(tx + 18, LAYER_HEIGHT - 268);
+    mctx.lineTo(tx + 37, LAYER_HEIGHT - 322);
+    mctx.lineTo(tx + 56, LAYER_HEIGHT - 268);
+    mctx.closePath();
+    mctx.fill();
+    mctx.stroke();
+    mctx.fillStyle = "#FEF08A";
+    mctx.beginPath();
+    mctx.arc(tx + 37, LAYER_HEIGHT - 244, 10, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.stroke();
+
+    // FOX Theater Marquee
+    const fx = 1100;
+    mctx.fillStyle = "#7C2D12";
+    mctx.strokeStyle = "#09090B";
+    mctx.lineWidth = 3;
+    mctx.fillRect(fx, LAYER_HEIGHT - 190, 180, 190);
+    mctx.strokeRect(fx, LAYER_HEIGHT - 190, 180, 190);
+    mctx.fillStyle = "#DC2626";
+    mctx.fillRect(fx + 68, LAYER_HEIGHT - 275, 44, 95);
+    mctx.strokeRect(fx + 68, LAYER_HEIGHT - 275, 44, 95);
+    mctx.fillStyle = "#FFD700";
+    mctx.fillRect(fx + 14, LAYER_HEIGHT - 125, 152, 34);
+    mctx.strokeRect(fx + 14, LAYER_HEIGHT - 125, 152, 34);
+    mctx.fillStyle = "#09090B";
+    mctx.font = `900 22px ${this.fontBangers}`;
+    mctx.textAlign = "center";
+    mctx.fillText("FOX", fx + 90, LAYER_HEIGHT - 218);
+    mctx.font = `900 14px ${this.fontRusso}`;
+    mctx.fillText("OAKLAND", fx + 90, LAYER_HEIGHT - 103);
+
+    // NEAR: Telegraph storefronts + palms + utility poles
+    const shops = [
+      { x: 60, w: 170, h: 118, color: p.nearBuildingA, awning: "#FFD700", label: "CAFÉ" },
+      { x: 350, w: 190, h: 132, color: p.nearBuildingB, awning: "#EF4444", label: "TACOS" },
+      { x: 740, w: 185, h: 124, color: p.nearBuildingC, awning: "#FFD700", label: "MOPEDS" },
+      { x: 1120, w: 175, h: 128, color: p.nearBuildingA, awning: "#22D3EE", label: "PARTS" },
+    ];
+    for (const s of shops) {
+      nctx.fillStyle = s.color;
+      nctx.strokeStyle = "#09090B";
+      nctx.lineWidth = 3;
+      nctx.fillRect(s.x, LAYER_HEIGHT - s.h, s.w, s.h);
+      nctx.strokeRect(s.x, LAYER_HEIGHT - s.h, s.w, s.h);
+      nctx.fillStyle = s.awning;
+      nctx.fillRect(s.x - 4, LAYER_HEIGHT - 74, s.w + 8, 20);
+      nctx.strokeRect(s.x - 4, LAYER_HEIGHT - 74, s.w + 8, 20);
+      nctx.fillStyle = p.isNight ? "#FEF08A" : "#BAE6FD";
+      nctx.fillRect(s.x + 18, LAYER_HEIGHT - 50, s.w - 36, 44);
+      nctx.strokeRect(s.x + 18, LAYER_HEIGHT - 50, s.w - 36, 44);
+      nctx.fillStyle = "#09090B";
+      nctx.font = `900 12px ${this.fontRusso}`;
+      nctx.textAlign = "center";
+      nctx.fillText(s.label, s.x + s.w / 2, LAYER_HEIGHT - 60);
+    }
+
+    for (const px of [285, 640, 1020, 1440]) {
+      this.paintPalmTree(nctx, px, p.isNight);
+    }
+    this.paintUtilityPoles(nctx, [20, 560, 960, 1340], p.isNight);
+  }
+
+  /** BIOME 2: Lake Merritt (wide water, Pergola, Grand Lake Theatre, Necklace of Lights) */
+  private paintLakeMerritt(
+    fctx: CanvasRenderingContext2D,
+    mctx: CanvasRenderingContext2D,
+    nctx: CanvasRenderingContext2D,
+    p: SkyPalette,
+  ): void {
+    this.paintHillRidge(fctx, 155, 40, 18, p.hillsFar, 0.8);
+
+    // Distant lakeside skyline silhouettes
+    for (const b of [
+      { x: 180, w: 68, h: 145 },
+      { x: 265, w: 54, h: 175 },
+      { x: 860, w: 72, h: 150 },
+      { x: 1320, w: 80, h: 160 },
+    ]) {
+      fctx.fillStyle = p.midBuilding;
+      fctx.strokeStyle = "#09090B";
+      fctx.lineWidth = 2.5;
+      fctx.fillRect(b.x, LAYER_HEIGHT - 70 - b.h, b.w, b.h);
+      fctx.strokeRect(b.x, LAYER_HEIGHT - 70 - b.h, b.w, b.h);
+    }
+
+    // MID: Continuous shimmering Lake Merritt water + Pergola + Grand Lake Theatre + Necklace of Lights
+    mctx.fillStyle = p.lakeWater;
+    mctx.fillRect(0, LAYER_HEIGHT - 88, TILE_WIDTH, 88);
+    mctx.strokeStyle = "#09090B";
+    mctx.lineWidth = 3;
+    mctx.beginPath();
+    mctx.moveTo(0, LAYER_HEIGHT - 88);
+    mctx.lineTo(TILE_WIDTH, LAYER_HEIGHT - 88);
+    mctx.stroke();
+
+    // Water shimmer lines
+    mctx.fillStyle = "rgba(253, 224, 71, 0.32)";
+    for (let wx = 30; wx < TILE_WIDTH; wx += 95) {
+      mctx.fillRect(wx, LAYER_HEIGHT - 68, 42, 3);
+      mctx.fillRect(wx + 24, LAYER_HEIGHT - 44, 30, 2.5);
+    }
+
+    // Lake Merritt Pergola Colonnade (x ~ 220..520)
+    mctx.fillStyle = "#F5F5F4";
+    mctx.strokeStyle = "#09090B";
+    mctx.lineWidth = 2.5;
+    mctx.fillRect(210, LAYER_HEIGHT - 166, 310, 14);
+    mctx.strokeRect(210, LAYER_HEIGHT - 166, 310, 14);
+    for (let cx = 225; cx <= 505; cx += 40) {
+      mctx.fillRect(cx, LAYER_HEIGHT - 152, 10, 64);
+      mctx.strokeRect(cx, LAYER_HEIGHT - 152, 10, 64);
+    }
+
+    // Grand Lake Theatre Marquee (x ~ 1040)
+    const gx = 1040;
+    mctx.fillStyle = "#7C2D12";
+    mctx.fillRect(gx, LAYER_HEIGHT - 185, 165, 97);
+    mctx.strokeRect(gx, LAYER_HEIGHT - 185, 165, 97);
+    mctx.fillStyle = "#DC2626";
+    mctx.fillRect(gx + 55, LAYER_HEIGHT - 245, 55, 65);
+    mctx.strokeRect(gx + 55, LAYER_HEIGHT - 245, 55, 65);
+    mctx.fillStyle = "#FFD700";
+    mctx.font = `900 13px ${this.fontRusso}`;
+    mctx.textAlign = "center";
+    mctx.fillText("GRAND", gx + 82, LAYER_HEIGHT - 216);
+    mctx.fillText("LAKE", gx + 82, LAYER_HEIGHT - 196);
+
+    // Iconic Necklace of Lights draped across the entire shoreline!
+    for (let lx = 0; lx < TILE_WIDTH; lx += 80) {
+      mctx.strokeStyle = "#09090B";
+      mctx.lineWidth = 2.5;
+      mctx.beginPath();
+      mctx.moveTo(lx, LAYER_HEIGHT - 88);
+      mctx.lineTo(lx, LAYER_HEIGHT - 122);
+      mctx.stroke();
+
+      mctx.strokeStyle = "#18181B";
+      mctx.lineWidth = 1.8;
+      mctx.beginPath();
+      mctx.moveTo(lx, LAYER_HEIGHT - 118);
+      mctx.quadraticCurveTo(lx + 40, LAYER_HEIGHT - 102, lx + 80, LAYER_HEIGHT - 118);
+      mctx.stroke();
+
+      for (const frac of [0, 0.33, 0.66]) {
+        const bx = lx + frac * 80;
+        const by =
+          LAYER_HEIGHT - 118 + Math.sin(frac * Math.PI) * 10;
+        mctx.fillStyle = "rgba(255, 215, 0, 0.35)";
+        mctx.beginPath();
+        mctx.arc(bx, by, 7, 0, Math.PI * 2);
+        mctx.fill();
+        mctx.fillStyle = "#FEF08A";
+        mctx.beginPath();
+        mctx.arc(bx, by, 3.2, 0, Math.PI * 2);
+        mctx.fill();
+      }
+    }
+
+    // NEAR: Lakeside park trees, wrought-iron benches, low railing & palms
+    nctx.fillStyle = "#18181B";
+    nctx.fillRect(0, LAYER_HEIGHT - 26, TILE_WIDTH, 6);
+    for (let rx = 0; rx < TILE_WIDTH; rx += 32) {
+      nctx.fillRect(rx, LAYER_HEIGHT - 26, 4, 26);
+    }
+    for (const ox of [120, 480, 840, 1280]) {
+      this.paintOakTree(nctx, ox, 150, 44, p.foliageBright);
+    }
+    for (const px of [310, 680, 1080, 1480]) {
+      this.paintPalmTree(nctx, px, p.isNight);
+    }
+  }
+
+  /** BIOME 3: Alameda Island (SF Bay water, USS Hornet, Naval Air Station Hangars, Beach Palms & Cottages) */
+  private paintAlamedaCoast(
+    fctx: CanvasRenderingContext2D,
+    mctx: CanvasRenderingContext2D,
+    nctx: CanvasRenderingContext2D,
+    p: SkyPalette,
+  ): void {
+    // FAR: Distant SF skyline silhouette + Bay Bridge span across the bay
+    this.paintHillRidge(fctx, 90, 18, 10, p.hillsFar, 1.4);
+    for (const b of [
+      { x: 260, w: 32, h: 92 },
+      { x: 300, w: 40, h: 120 },
+      { x: 348, w: 28, h: 86 },
+      { x: 1120, w: 36, h: 108 },
+      { x: 1165, w: 46, h: 132 },
+    ]) {
+      fctx.fillStyle = p.hillsFar;
+      fctx.fillRect(b.x, LAYER_HEIGHT - 85 - b.h, b.w, b.h);
+    }
+    // Distant Transamerica Pyramid
+    fctx.fillStyle = p.hillsFar;
+    fctx.beginPath();
+    fctx.moveTo(392, LAYER_HEIGHT - 85);
+    fctx.lineTo(412, LAYER_HEIGHT - 235);
+    fctx.lineTo(432, LAYER_HEIGHT - 85);
+    fctx.closePath();
+    fctx.fill();
+
+    // MID: Wide SF Bay water + USS Hornet Carrier ("12") + Alameda Naval Hangars + Sailboats
+    mctx.fillStyle = p.lakeWater;
+    mctx.fillRect(0, LAYER_HEIGHT - 82, TILE_WIDTH, 82);
+    mctx.strokeStyle = "#09090B";
+    mctx.lineWidth = 3;
+    mctx.beginPath();
+    mctx.moveTo(0, LAYER_HEIGHT - 82);
+    mctx.lineTo(TILE_WIDTH, LAYER_HEIGHT - 82);
+    mctx.stroke();
+
+    // USS Hornet Aircraft Carrier (x ~ 220)
+    const cx = 220;
+    mctx.fillStyle = "#334155";
+    mctx.strokeStyle = "#09090B";
+    mctx.lineWidth = 2.5;
+    mctx.beginPath();
+    mctx.moveTo(cx, LAYER_HEIGHT - 78);
+    mctx.lineTo(cx + 22, LAYER_HEIGHT - 114);
+    mctx.lineTo(cx + 310, LAYER_HEIGHT - 114);
+    mctx.lineTo(cx + 332, LAYER_HEIGHT - 78);
+    mctx.closePath();
+    mctx.fill();
+    mctx.stroke();
+    mctx.fillStyle = "#475569";
+    mctx.fillRect(cx + 160, LAYER_HEIGHT - 166, 52, 52);
+    mctx.strokeRect(cx + 160, LAYER_HEIGHT - 166, 52, 52);
+    mctx.fillStyle = "#FACC15";
+    mctx.font = `900 16px ${this.fontRusso}`;
+    mctx.textAlign = "center";
+    mctx.fillText("12", cx + 186, LAYER_HEIGHT - 134);
+
+    // Naval Air Station Alameda curved Quonset Hangars
+    for (const hx of [820, 1080]) {
+      mctx.fillStyle = "#64748B";
       mctx.strokeStyle = "#09090B";
       mctx.lineWidth = 3;
-      mctx.fillRect(tx, LAYER_HEIGHT - 220, 74, 220);
-      mctx.strokeRect(tx, LAYER_HEIGHT - 220, 74, 220);
-      // Stepped copper-green roof & spire
-      mctx.fillStyle = "#10B981";
-      mctx.fillRect(tx + 14, LAYER_HEIGHT - 268, 46, 48);
-      mctx.strokeRect(tx + 14, LAYER_HEIGHT - 268, 46, 48);
       mctx.beginPath();
-      mctx.moveTo(tx + 18, LAYER_HEIGHT - 268);
-      mctx.lineTo(tx + 37, LAYER_HEIGHT - 322);
-      mctx.lineTo(tx + 56, LAYER_HEIGHT - 268);
+      mctx.moveTo(hx, LAYER_HEIGHT - 78);
+      mctx.lineTo(hx, LAYER_HEIGHT - 122);
+      mctx.quadraticCurveTo(hx + 85, LAYER_HEIGHT - 168, hx + 170, LAYER_HEIGHT - 122);
+      mctx.lineTo(hx + 170, LAYER_HEIGHT - 78);
       mctx.closePath();
       mctx.fill();
       mctx.stroke();
-      // Clockface
-      mctx.fillStyle = "#FEF08A";
+    }
+
+    // Sailboats on the bay
+    for (const sx of [640, 1380, 1460]) {
+      mctx.fillStyle = "#F8FAFC";
+      mctx.strokeStyle = "#09090B";
+      mctx.lineWidth = 2;
       mctx.beginPath();
-      mctx.arc(tx + 37, LAYER_HEIGHT - 244, 10, 0, Math.PI * 2);
+      mctx.moveTo(sx, LAYER_HEIGHT - 84);
+      mctx.lineTo(sx, LAYER_HEIGHT - 128);
+      mctx.lineTo(sx + 26, LAYER_HEIGHT - 84);
+      mctx.closePath();
       mctx.fill();
       mctx.stroke();
-
-      // Lake Merritt strip + Necklace of Lights (x ~ 620..920)
-      mctx.fillStyle = p.lakeWater;
-      mctx.fillRect(600, LAYER_HEIGHT - 55, 340, 55);
-      mctx.strokeStyle = "#09090B";
-      mctx.lineWidth = 3;
-      mctx.strokeRect(600, LAYER_HEIGHT - 55, 340, 55);
-      for (let lx = 620; lx <= 920; lx += 30) {
-        mctx.strokeStyle = "#09090B";
-        mctx.lineWidth = 2;
-        mctx.beginPath();
-        mctx.moveTo(lx, LAYER_HEIGHT - 55);
-        mctx.lineTo(lx, LAYER_HEIGHT - 78);
-        mctx.stroke();
-        mctx.fillStyle = "#FFD700";
-        mctx.beginPath();
-        mctx.arc(lx, LAYER_HEIGHT - 81, 4.5, 0, Math.PI * 2);
-        mctx.fill();
-        mctx.stroke();
-      }
-
-      // Glowing FOX Theater Marquee (x ~ 1100)
-      const fx = 1100;
-      mctx.fillStyle = "#7C2D12";
-      mctx.strokeStyle = "#09090B";
-      mctx.lineWidth = 3;
-      mctx.fillRect(fx, LAYER_HEIGHT - 190, 180, 190);
-      mctx.strokeRect(fx, LAYER_HEIGHT - 190, 180, 190);
-      // Vertical FOX sign tower
-      mctx.fillStyle = "#DC2626";
-      mctx.fillRect(fx + 68, LAYER_HEIGHT - 275, 44, 95);
-      mctx.strokeRect(fx + 68, LAYER_HEIGHT - 275, 44, 95);
-      // Marquee canopy
-      mctx.fillStyle = "#FFD700";
-      mctx.fillRect(fx + 14, LAYER_HEIGHT - 125, 152, 34);
-      mctx.strokeRect(fx + 14, LAYER_HEIGHT - 125, 152, 34);
-      mctx.fillStyle = "#09090B";
-      mctx.font = `900 22px ${this.fontBangers}`;
-      mctx.textAlign = "center";
-      mctx.fillText("FOX", fx + 90, LAYER_HEIGHT - 218);
-      mctx.font = `900 14px ${this.fontRusso}`;
-      mctx.fillText("OAKLAND", fx + 90, LAYER_HEIGHT - 103);
     }
-    this.midLayer = mid;
 
-    // ── NEAR LAYER: Storefronts, Utility Poles, Palm Trees, Streetlights ──
-    const near = document.createElement("canvas");
-    near.width = Math.round(TILE_WIDTH * layerDpr);
-    near.height = Math.round(LAYER_HEIGHT * layerDpr);
-    const nctx = near.getContext("2d");
-    if (nctx) {
-      nctx.scale(layerDpr, layerDpr);
-      const shops = [
-        { x: 60, w: 170, h: 118, color: p.nearBuildingA, awning: "#FFD700", label: "CAFÉ" },
-        { x: 350, w: 190, h: 132, color: p.nearBuildingB, awning: "#EF4444", label: "TACOS" },
-        { x: 740, w: 185, h: 124, color: p.nearBuildingC, awning: "#FFD700", label: "MOPEDS" },
-        { x: 1120, w: 175, h: 128, color: p.nearBuildingA, awning: "#22D3EE", label: "PARTS" },
-      ];
-      for (const s of shops) {
-        nctx.fillStyle = s.color;
-        nctx.strokeStyle = "#09090B";
-        nctx.lineWidth = 3;
-        nctx.fillRect(s.x, LAYER_HEIGHT - s.h, s.w, s.h);
-        nctx.strokeRect(s.x, LAYER_HEIGHT - s.h, s.w, s.h);
-        // Awning
-        nctx.fillStyle = s.awning;
-        nctx.fillRect(s.x - 4, LAYER_HEIGHT - 74, s.w + 8, 20);
-        nctx.strokeRect(s.x - 4, LAYER_HEIGHT - 74, s.w + 8, 20);
-        // Shop window
-        nctx.fillStyle = p.isNight ? "#FEF08A" : "#BAE6FD";
-        nctx.fillRect(s.x + 18, LAYER_HEIGHT - 50, s.w - 36, 44);
-        nctx.strokeRect(s.x + 18, LAYER_HEIGHT - 50, s.w - 36, 44);
-        // Sign text
-        nctx.fillStyle = "#09090B";
-        nctx.font = `900 12px ${this.fontRusso}`;
-        nctx.textAlign = "center";
-        nctx.fillText(s.label, s.x + s.w / 2, LAYER_HEIGHT - 60);
-      }
-
-      // California Palm Trees
-      const palmXs = [285, 640, 1020, 1440];
-      for (const px of palmXs) {
-        nctx.strokeStyle = "#09090B";
-        nctx.fillStyle = "#78350F";
-        nctx.lineWidth = 3;
-        nctx.beginPath();
-        nctx.moveTo(px - 7, LAYER_HEIGHT);
-        nctx.quadraticCurveTo(px - 2, LAYER_HEIGHT - 95, px + 5, LAYER_HEIGHT - 175);
-        nctx.lineTo(px + 13, LAYER_HEIGHT - 175);
-        nctx.quadraticCurveTo(px + 8, LAYER_HEIGHT - 95, px + 7, LAYER_HEIGHT);
-        nctx.closePath();
-        nctx.fill();
-        nctx.stroke();
-
-        // Palm fronds
-        nctx.fillStyle = p.isNight ? "#065F46" : "#16A34A";
-        const frondAngles = [-2.5, -1.8, -1.1, -0.4, 0.3, 0.9];
-        for (const ang of frondAngles) {
-          nctx.save();
-          nctx.translate(px + 9, LAYER_HEIGHT - 176);
-          nctx.rotate(ang);
-          nctx.beginPath();
-          nctx.ellipse(24, 0, 26, 8, 0, 0, Math.PI * 2);
-          nctx.fill();
-          nctx.stroke();
-          nctx.restore();
-        }
-      }
-
-      // Utility poles & overhead wires
-      const poleXs = [20, 560, 960, 1340];
-      for (const ux of poleXs) {
-        nctx.fillStyle = "#451A03";
-        nctx.strokeStyle = "#09090B";
-        nctx.lineWidth = 2.5;
-        nctx.fillRect(ux, LAYER_HEIGHT - 210, 9, 210);
-        nctx.strokeRect(ux, LAYER_HEIGHT - 210, 9, 210);
-        nctx.fillRect(ux - 14, LAYER_HEIGHT - 196, 36, 6);
-        nctx.strokeRect(ux - 14, LAYER_HEIGHT - 196, 36, 6);
-
-        // Streetlight fixture
-        nctx.fillStyle = "#FFD700";
-        nctx.beginPath();
-        nctx.arc(ux + 20, LAYER_HEIGHT - 190, 5, 0, Math.PI * 2);
-        nctx.fill();
-        if (p.isNight) {
-          const wrapOffsets = [0];
-          if (ux - 32 < 0) wrapOffsets.push(TILE_WIDTH);
-          if (ux + 72 > TILE_WIDTH) wrapOffsets.push(-TILE_WIDTH);
-          for (const dx of wrapOffsets) {
-            const wx = ux + dx;
-            const cone = nctx.createLinearGradient(
-              wx + 20,
-              LAYER_HEIGHT - 190,
-              wx + 20,
-              LAYER_HEIGHT,
-            );
-            cone.addColorStop(0, "rgba(255, 215, 0, 0.24)");
-            cone.addColorStop(1, "rgba(255, 215, 0, 0)");
-            nctx.fillStyle = cone;
-            nctx.beginPath();
-            nctx.moveTo(wx + 14, LAYER_HEIGHT - 186);
-            nctx.lineTo(wx + 26, LAYER_HEIGHT - 186);
-            nctx.lineTo(wx + 72, LAYER_HEIGHT);
-            nctx.lineTo(wx - 32, LAYER_HEIGHT);
-            nctx.closePath();
-            nctx.fill();
-          }
-        }
-      }
-
-      // Power wires spanning across tile
-      nctx.strokeStyle = "rgba(9, 9, 11, 0.65)";
-      nctx.lineWidth = 1.5;
+    // NEAR: Alameda pastel island bungalows + shoreline railings + beach palms
+    const cottages = [
+      { x: 110, w: 120, h: 92, color: "#FCA5A5", roof: "#7C2D12" },
+      { x: 540, w: 130, h: 98, color: "#93C5FD", roof: "#1E3A5F" },
+      { x: 1020, w: 125, h: 94, color: "#FDE68A", roof: "#78350F" },
+    ];
+    for (const c of cottages) {
+      nctx.fillStyle = c.color;
+      nctx.strokeStyle = "#09090B";
+      nctx.lineWidth = 3;
+      nctx.fillRect(c.x, LAYER_HEIGHT - c.h, c.w, c.h);
+      nctx.strokeRect(c.x, LAYER_HEIGHT - c.h, c.w, c.h);
+      // Pitched gable roof
+      nctx.fillStyle = c.roof;
       nctx.beginPath();
-      nctx.moveTo(0, LAYER_HEIGHT - 193);
-      nctx.quadraticCurveTo(280, LAYER_HEIGHT - 170, 565, LAYER_HEIGHT - 193);
-      nctx.quadraticCurveTo(760, LAYER_HEIGHT - 172, 965, LAYER_HEIGHT - 193);
-      nctx.quadraticCurveTo(1150, LAYER_HEIGHT - 172, 1345, LAYER_HEIGHT - 193);
-      nctx.quadraticCurveTo(1480, LAYER_HEIGHT - 176, TILE_WIDTH, LAYER_HEIGHT - 193);
+      nctx.moveTo(c.x - 10, LAYER_HEIGHT - c.h);
+      nctx.lineTo(c.x + c.w * 0.5, LAYER_HEIGHT - c.h - 36);
+      nctx.lineTo(c.x + c.w + 10, LAYER_HEIGHT - c.h);
+      nctx.closePath();
+      nctx.fill();
       nctx.stroke();
+      // Porch window
+      nctx.fillStyle = "#FEF08A";
+      nctx.fillRect(c.x + 24, LAYER_HEIGHT - 56, 32, 28);
+      nctx.strokeRect(c.x + 24, LAYER_HEIGHT - 56, 32, 28);
     }
-    this.nearLayer = near;
+
+    for (const px of [40, 340, 780, 1260, 1460]) {
+      this.paintPalmTree(nctx, px, p.isNight);
+    }
+  }
+
+  /** BIOME 4: San Pablo Ave Late-Night Taco Run (Emeryville lofts, neon taquerias, taco truck, motels) */
+  private paintSanPabloNight(
+    fctx: CanvasRenderingContext2D,
+    mctx: CanvasRenderingContext2D,
+    nctx: CanvasRenderingContext2D,
+    p: SkyPalette,
+  ): void {
+    this.paintHillRidge(fctx, 130, 32, 14, p.hillsFar, 2.1);
+
+    // MID: Low-rise Emeryville brick warehouses & neon highway motels
+    for (const b of [
+      { x: 60, w: 220, h: 110 },
+      { x: 420, w: 190, h: 125 },
+      { x: 820, w: 240, h: 105 },
+      { x: 1220, w: 210, h: 120 },
+    ]) {
+      mctx.fillStyle = p.midBuilding;
+      mctx.strokeStyle = "#09090B";
+      mctx.lineWidth = 3;
+      mctx.fillRect(b.x, LAYER_HEIGHT - b.h, b.w, b.h);
+      mctx.strokeRect(b.x, LAYER_HEIGHT - b.h, b.w, b.h);
+      mctx.fillStyle = "#F59E0B";
+      for (let wx = b.x + 18; wx < b.x + b.w - 22; wx += 32) {
+        mctx.fillRect(wx, LAYER_HEIGHT - b.h + 22, 16, 14);
+      }
+    }
+
+    // Tall neon MOTEL sign
+    mctx.fillStyle = "#18181B";
+    mctx.strokeStyle = "#EC4899";
+    mctx.lineWidth = 3;
+    mctx.fillRect(670, LAYER_HEIGHT - 225, 64, 90);
+    mctx.strokeRect(670, LAYER_HEIGHT - 225, 64, 90);
+    mctx.fillStyle = "#EC4899";
+    mctx.font = `900 13px ${this.fontRusso}`;
+    mctx.textAlign = "center";
+    mctx.fillText("MOTEL", 702, LAYER_HEIGHT - 175);
+
+    // NEAR: Late-night taqueria strip, neon signs & glowing El Cerrito Taco Truck!
+    const spots = [
+      { x: 80, w: 185, h: 108, neon: "#F97316", label: "TAQUERIA" },
+      { x: 460, w: 175, h: 115, neon: "#22D3EE", label: "OPEN 24H" },
+      { x: 1180, w: 190, h: 112, neon: "#4ADE80", label: "AUTO PARTS" },
+    ];
+    for (const s of spots) {
+      nctx.fillStyle = "#1E293B";
+      nctx.strokeStyle = "#09090B";
+      nctx.lineWidth = 3;
+      nctx.fillRect(s.x, LAYER_HEIGHT - s.h, s.w, s.h);
+      nctx.strokeRect(s.x, LAYER_HEIGHT - s.h, s.w, s.h);
+
+      nctx.fillStyle = "#09090B";
+      nctx.strokeStyle = s.neon;
+      nctx.lineWidth = 2.5;
+      nctx.fillRect(s.x + 14, LAYER_HEIGHT - s.h + 14, s.w - 28, 24);
+      nctx.strokeRect(s.x + 14, LAYER_HEIGHT - s.h + 14, s.w - 28, 24);
+      nctx.fillStyle = s.neon;
+      nctx.font = `900 12px ${this.fontRusso}`;
+      nctx.textAlign = "center";
+      nctx.fillText(s.label, s.x + s.w / 2, LAYER_HEIGHT - s.h + 30);
+
+      nctx.fillStyle = "#FEF08A";
+      nctx.fillRect(s.x + 20, LAYER_HEIGHT - 46, s.w - 40, 38);
+      nctx.strokeStyle = "#09090B";
+      nctx.strokeRect(s.x + 20, LAYER_HEIGHT - 46, s.w - 40, 38);
+    }
+
+    // Glowing Taco Truck (x ~ 820)
+    const tx = 820;
+    nctx.fillStyle = "#F8FAFC";
+    nctx.strokeStyle = "#09090B";
+    nctx.lineWidth = 3;
+    nctx.fillRect(tx, LAYER_HEIGHT - 78, 160, 62);
+    nctx.strokeRect(tx, LAYER_HEIGHT - 78, 160, 62);
+    nctx.fillStyle = "#EF4444";
+    nctx.fillRect(tx, LAYER_HEIGHT - 42, 160, 14);
+    nctx.fillStyle = "#FEF08A";
+    nctx.fillRect(tx + 24, LAYER_HEIGHT - 68, 86, 26);
+    nctx.strokeRect(tx + 24, LAYER_HEIGHT - 68, 86, 26);
+    nctx.fillStyle = "#09090B";
+    nctx.font = `900 12px ${this.fontBangers}`;
+    nctx.textAlign = "center";
+    nctx.fillText("510 TACOS", tx + 67, LAYER_HEIGHT - 51);
+
+    this.paintUtilityPoles(nctx, [20, 380, 740, 1100, 1460], true);
+  }
+
+  /** BIOME 5: Grizzly Peak & Skyline Blvd (ZERO city buildings — pure redwoods, ridges, observatory & guardrails!) */
+  private paintHillsRedwoods(
+    fctx: CanvasRenderingContext2D,
+    mctx: CanvasRenderingContext2D,
+    nctx: CanvasRenderingContext2D,
+    p: SkyPalette,
+  ): void {
+    // FAR: Dramatic high coastal ridges + soft fog wisps
+    this.paintHillRidge(fctx, 215, 58, 28, p.hillsFar, 0.3);
+    fctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+    for (let fx = 60; fx < TILE_WIDTH; fx += 340) {
+      fctx.beginPath();
+      fctx.ellipse(fx, LAYER_HEIGHT - 140, 140, 22, 0, 0, Math.PI * 2);
+      fctx.fill();
+    }
+
+    // MID: Wooded secondary ridge + towering redwood groves + Grizzly radio tower & Chabot dome
+    this.paintHillRidge(mctx, 130, 36, 18, p.hillsMid, 1.8);
+
+    // Grizzly / Vollmer Peak Radio Tower (x ~ 420)
+    mctx.strokeStyle = "#09090B";
+    mctx.lineWidth = 3.5;
+    mctx.beginPath();
+    mctx.moveTo(404, LAYER_HEIGHT - 145);
+    mctx.lineTo(420, LAYER_HEIGHT - 275);
+    mctx.lineTo(436, LAYER_HEIGHT - 145);
+    mctx.moveTo(409, LAYER_HEIGHT - 185);
+    mctx.lineTo(431, LAYER_HEIGHT - 185);
+    mctx.moveTo(414, LAYER_HEIGHT - 225);
+    mctx.lineTo(426, LAYER_HEIGHT - 225);
+    mctx.stroke();
+    mctx.fillStyle = "#EF4444";
+    mctx.beginPath();
+    mctx.arc(420, LAYER_HEIGHT - 278, 5, 0, Math.PI * 2);
+    mctx.fill();
+
+    // Chabot Space & Science Center Observatory Dome (x ~ 1160)
+    mctx.fillStyle = "#E4E4E7";
+    mctx.strokeStyle = "#09090B";
+    mctx.lineWidth = 3;
+    mctx.beginPath();
+    mctx.arc(1160, LAYER_HEIGHT - 142, 42, Math.PI, 0);
+    mctx.closePath();
+    mctx.fill();
+    mctx.stroke();
+    mctx.fillStyle = "#A1A1AA";
+    mctx.fillRect(1112, LAYER_HEIGHT - 142, 96, 36);
+    mctx.strokeRect(1112, LAYER_HEIGHT - 142, 96, 36);
+
+    // Mid-distance redwood clusters
+    const midTrees = [
+      { x: 90, h: 205, w: 36 },
+      { x: 145, h: 245, w: 42 },
+      { x: 210, h: 190, w: 34 },
+      { x: 560, h: 230, w: 40 },
+      { x: 630, h: 265, w: 46 },
+      { x: 705, h: 210, w: 38 },
+      { x: 930, h: 240, w: 44 },
+      { x: 995, h: 195, w: 36 },
+      { x: 1360, h: 255, w: 44 },
+      { x: 1440, h: 215, w: 38 },
+    ];
+    for (const t of midTrees) {
+      this.paintRedwoodTree(mctx, t.x, t.h, t.w, p.foliageDark);
+    }
+
+    // NEAR: Foreground redwoods, rocky hillside outcrops, and wooden mountain guardrails
+    const nearTrees = [
+      { x: 60, h: 270, w: 50 },
+      { x: 340, h: 295, w: 54 },
+      { x: 780, h: 265, w: 48 },
+      { x: 1080, h: 290, w: 52 },
+      { x: 1490, h: 275, w: 50 },
+    ];
+    for (const t of nearTrees) {
+      this.paintRedwoodTree(nctx, t.x, t.h, t.w, p.foliageBright);
+    }
+
+    // Wooden scenic overlook guardrail running along the ridge
+    nctx.fillStyle = "#92400E";
+    nctx.strokeStyle = "#09090B";
+    nctx.lineWidth = 2.5;
+    nctx.fillRect(0, LAYER_HEIGHT - 34, TILE_WIDTH, 10);
+    nctx.strokeRect(0, LAYER_HEIGHT - 34, TILE_WIDTH, 10);
+    for (let gx = 20; gx < TILE_WIDTH; gx += 80) {
+      nctx.fillStyle = "#78350F";
+      nctx.fillRect(gx, LAYER_HEIGHT - 40, 10, 40);
+      nctx.strokeRect(gx, LAYER_HEIGHT - 40, 10, 40);
+    }
+  }
+
+  /** BIOME 6: Orinda / Lamorinda Suburbs (Midnight Tunnel exit — rolling oak hills, pines, quiet homes, ZERO Oakland buildings!) */
+  private paintOrindaSuburbs(
+    fctx: CanvasRenderingContext2D,
+    mctx: CanvasRenderingContext2D,
+    nctx: CanvasRenderingContext2D,
+    p: SkyPalette,
+  ): void {
+    // FAR: Soft rolling Briones & Las Trampas hills
+    this.paintHillRidge(fctx, 185, 44, 20, p.hillsFar, 2.6);
+
+    // MID: Rolling valley oak hills + distant Orinda Theatre art-deco spire + hillside ranch homes with warm glowing windows
+    this.paintHillRidge(mctx, 110, 26, 12, p.hillsMid, 0.7);
+
+    // Warm hillside home lights tucked into the Lamorinda hills
+    const homes = [
+      { x: 210, y: LAYER_HEIGHT - 125, w: 56, h: 28 },
+      { x: 580, y: LAYER_HEIGHT - 135, w: 62, h: 30 },
+      { x: 1020, y: LAYER_HEIGHT - 118, w: 58, h: 28 },
+      { x: 1380, y: LAYER_HEIGHT - 128, w: 64, h: 30 },
+    ];
+    for (const h of homes) {
+      mctx.fillStyle = "#1C1917";
+      mctx.strokeStyle = "#09090B";
+      mctx.lineWidth = 2;
+      mctx.fillRect(h.x, h.y, h.w, h.h);
+      mctx.strokeRect(h.x, h.y, h.w, h.h);
+      // Low ranch roofline
+      mctx.beginPath();
+      mctx.moveTo(h.x - 8, h.y);
+      mctx.lineTo(h.x + h.w / 2, h.y - 16);
+      mctx.lineTo(h.x + h.w + 8, h.y);
+      mctx.closePath();
+      mctx.fill();
+      mctx.stroke();
+      // Warm glowing windows
+      mctx.fillStyle = "#FDE047";
+      mctx.fillRect(h.x + 10, h.y + 8, 12, 10);
+      mctx.fillRect(h.x + 32, h.y + 8, 14, 10);
+    }
+
+    // Subtle Orinda Theatre vintage vertical tower glow in distance (x ~ 820)
+    mctx.fillStyle = "#1E293B";
+    mctx.strokeStyle = "#09090B";
+    mctx.lineWidth = 2.5;
+    mctx.fillRect(795, LAYER_HEIGHT - 165, 52, 75);
+    mctx.strokeRect(795, LAYER_HEIGHT - 165, 52, 75);
+    mctx.fillStyle = "#38BDF8";
+    mctx.fillRect(816, LAYER_HEIGHT - 205, 10, 44);
+    mctx.strokeRect(816, LAYER_HEIGHT - 205, 10, 44);
+
+    // Mid-distance valley pines & oaks
+    for (const tx of [90, 380, 690, 920, 1220, 1510]) {
+      this.paintRedwoodTree(mctx, tx, 175, 34, p.foliageDark);
+    }
+
+    // NEAR: Lush California live oaks, creekside wooden rail fence & warm suburban lampposts
+    for (const ox of [140, 490, 880, 1270]) {
+      this.paintOakTree(nctx, ox, 185, 54, p.foliageBright);
+    }
+    for (const px of [310, 1090, 1490]) {
+      this.paintRedwoodTree(nctx, px, 225, 42, p.foliageDark);
+    }
+
+    // Split-rail wooden valley fence
+    nctx.fillStyle = "#57534E";
+    nctx.strokeStyle = "#09090B";
+    nctx.lineWidth = 2;
+    nctx.fillRect(0, LAYER_HEIGHT - 28, TILE_WIDTH, 5);
+    nctx.fillRect(0, LAYER_HEIGHT - 14, TILE_WIDTH, 5);
+    for (let fx = 25; fx < TILE_WIDTH; fx += 90) {
+      nctx.fillRect(fx, LAYER_HEIGHT - 36, 7, 36);
+      nctx.strokeRect(fx, LAYER_HEIGHT - 36, 7, 36);
+    }
+
+    // Quiet suburban acorn streetlamps
+    for (const lx of [220, 700, 1180]) {
+      nctx.fillStyle = "#27272A";
+      nctx.fillRect(lx, LAYER_HEIGHT - 140, 6, 140);
+      nctx.fillStyle = "#FEF08A";
+      nctx.beginPath();
+      nctx.arc(lx + 3, LAYER_HEIGHT - 145, 7, 0, Math.PI * 2);
+      nctx.fill();
+      const cone = nctx.createRadialGradient(
+        lx + 3,
+        LAYER_HEIGHT - 145,
+        4,
+        lx + 3,
+        LAYER_HEIGHT - 110,
+        75,
+      );
+      cone.addColorStop(0, "rgba(254, 240, 138, 0.25)");
+      cone.addColorStop(1, "rgba(254, 240, 138, 0)");
+      nctx.fillStyle = cone;
+      nctx.beginPath();
+      nctx.arc(lx + 3, LAYER_HEIGHT - 125, 75, 0, Math.PI * 2);
+      nctx.fill();
+    }
+  }
+
+  private paintUtilityPoles(
+    nctx: CanvasRenderingContext2D,
+    poleXs: number[],
+    isNight: boolean,
+  ): void {
+    for (const ux of poleXs) {
+      nctx.fillStyle = "#451A03";
+      nctx.strokeStyle = "#09090B";
+      nctx.lineWidth = 2.5;
+      nctx.fillRect(ux, LAYER_HEIGHT - 210, 9, 210);
+      nctx.strokeRect(ux, LAYER_HEIGHT - 210, 9, 210);
+      nctx.fillRect(ux - 14, LAYER_HEIGHT - 196, 36, 6);
+      nctx.strokeRect(ux - 14, LAYER_HEIGHT - 196, 36, 6);
+
+      nctx.fillStyle = "#FFD700";
+      nctx.beginPath();
+      nctx.arc(ux + 20, LAYER_HEIGHT - 190, 5, 0, Math.PI * 2);
+      nctx.fill();
+      if (isNight) {
+        const wrapOffsets = [0];
+        if (ux - 32 < 0) wrapOffsets.push(TILE_WIDTH);
+        if (ux + 72 > TILE_WIDTH) wrapOffsets.push(-TILE_WIDTH);
+        for (const dx of wrapOffsets) {
+          const wx = ux + dx;
+          const cone = nctx.createLinearGradient(
+            wx + 20,
+            LAYER_HEIGHT - 190,
+            wx + 20,
+            LAYER_HEIGHT,
+          );
+          cone.addColorStop(0, "rgba(255, 215, 0, 0.24)");
+          cone.addColorStop(1, "rgba(255, 215, 0, 0)");
+          nctx.fillStyle = cone;
+          nctx.beginPath();
+          nctx.moveTo(wx + 14, LAYER_HEIGHT - 186);
+          nctx.lineTo(wx + 26, LAYER_HEIGHT - 186);
+          nctx.lineTo(wx + 72, LAYER_HEIGHT);
+          nctx.lineTo(wx - 32, LAYER_HEIGHT);
+          nctx.closePath();
+          nctx.fill();
+        }
+      }
+    }
+
+    // Power wires spanning across tile
+    nctx.strokeStyle = "rgba(9, 9, 11, 0.65)";
+    nctx.lineWidth = 1.5;
+    nctx.beginPath();
+    nctx.moveTo(0, LAYER_HEIGHT - 193);
+    for (let i = 0; i < poleXs.length; i++) {
+      const curr = poleXs[i]!;
+      const next = i + 1 < poleXs.length ? poleXs[i + 1]! : TILE_WIDTH;
+      nctx.quadraticCurveTo(
+        (curr + next) * 0.5,
+        LAYER_HEIGHT - 172,
+        next + 5,
+        LAYER_HEIGHT - 193,
+      );
+    }
+    nctx.stroke();
   }
 
   private drawTiledLayer(
@@ -1040,7 +1840,7 @@ export class RideRenderer {
     ctx.fillStyle = palette.roadTop;
     ctx.fillRect(left, 0, roadSpan, h + Math.ceil(w * 0.25));
 
-    // Subtle 2-track swerve lane divider so both riding lines are clearly readable
+    // Subtle 2-track swerve lane divider
     const pxPerMeter = this.getPxPerMeter();
     const laneDividerScroll = (snapshot.distanceM * pxPerMeter) % 110;
     ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
@@ -1077,10 +1877,10 @@ export class RideRenderer {
       ctx.fillText(`${miles}MI`, mx, -69);
     }
 
-    // V5: Roadside comic landmark signs (Fox Theater & Grizzly Peak Overlook)
+    // Roadside comic landmark signs
     this.drawLandmarkSignage(ctx, left, right, pxPerMeter, snapshot);
 
-    // Real potholes on 2-track asphalt (dodge by swerving between tracks!)
+    // Real potholes on 2-track asphalt
     if (snapshot.upcomingPotholes !== undefined) {
       for (const hole of snapshot.upcomingPotholes) {
         const px = (hole.positionM - snapshot.distanceM) * pxPerMeter;
@@ -1125,9 +1925,10 @@ export class RideRenderer {
       }
     }
 
-    // V5: World-placed Overhead Stoplight Gantry
+    // World-placed Overhead Stoplight Gantry
     if (snapshot.nextStoplightM != null) {
-      const gantryX = (snapshot.nextStoplightM - snapshot.distanceM) * pxPerMeter;
+      const gantryX =
+        (snapshot.nextStoplightM - snapshot.distanceM) * pxPerMeter;
       if (gantryX >= -bikeX - 60 && gantryX <= w - bikeX + 80) {
         const isRed = snapshot.nextStoplightState
           ? snapshot.nextStoplightState === "red" || snapshot.stoplightRedSec > 0
@@ -1161,7 +1962,6 @@ export class RideRenderer {
       ctx.ellipse(px, py, 25, 10, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Animated swerve chevron pointing toward the clear track
       const arrowDir = opts.lane === 0 ? 1 : -1;
       const bob = Math.sin(this.elapsedRenderSec * 12) * 2.5 * arrowDir;
       const ax = px - 28;
@@ -1185,14 +1985,12 @@ export class RideRenderer {
       ctx.ellipse(px, py, 20, 7, 0, 0, Math.PI * 2);
       ctx.stroke();
     } else if (opts.inMyTrack) {
-      // Crisp yellow hazard crack warning rim so riders can swerve or brake
       ctx.strokeStyle = "#FACC15";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.ellipse(px, py, 20, 7, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Radiating crack ticks
       ctx.beginPath();
       ctx.moveTo(px - 22, py - 1);
       ctx.lineTo(px - 28, py - 4);
@@ -1202,7 +2000,6 @@ export class RideRenderer {
       ctx.lineTo(px - 12, py - 11);
       ctx.stroke();
     } else {
-      // Safe-track crater uses calmer muted rim
       ctx.strokeStyle = "#52525B";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1210,7 +2007,6 @@ export class RideRenderer {
       ctx.stroke();
     }
 
-    // Dark asphalt crater
     ctx.fillStyle = "#09090B";
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = 2;
@@ -1219,7 +2015,6 @@ export class RideRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Inner depth rim
     ctx.fillStyle = "#18181B";
     ctx.beginPath();
     ctx.ellipse(px + 2, py + 0.5, 10, 2.8, 0, 0, Math.PI * 2);
@@ -1232,11 +2027,9 @@ export class RideRenderer {
     gantryX: number,
     isRed: boolean,
   ): void {
-    // Stop line on road
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(gantryX - 18, 2, 10, 88);
 
-    // Gantry pole & arm
     ctx.fillStyle = "#52525B";
     ctx.strokeStyle = "#09090B";
     ctx.lineWidth = 3;
@@ -1245,7 +2038,6 @@ export class RideRenderer {
     ctx.fillRect(gantryX - 96, -172, 108, 10);
     ctx.strokeRect(gantryX - 96, -172, 108, 10);
 
-    // Signal housing
     const sx = gantryX - 88;
     const sy = -166;
     ctx.fillStyle = "#18181B";
@@ -1311,7 +2103,6 @@ export class RideRenderer {
       const sx = (worldM - snapshot.distanceM) * pxPerMeter;
       if (sx >= left - 40 && sx <= right + 40) {
         ctx.save();
-        // Rustic brown & gold overlook comic sign
         ctx.fillStyle = "#451A03";
         ctx.strokeStyle = "#09090B";
         ctx.lineWidth = 3;
@@ -1339,692 +2130,6 @@ export class RideRenderer {
     }
   }
 
-  private getExhaustTipOffset(
-    exhaustVisual: RideTelemetrySnapshot["exhaustVisual"],
-  ): { x: number; y: number } {
-    if (exhaustVisual === "stock") {
-      return { x: -46, y: -15 };
-    }
-    return { x: -56, y: -24.5 };
-  }
-
-  private drawMopedAndRider(
-    ctx: CanvasRenderingContext2D,
-    snap: RideTelemetrySnapshot,
-    bounce: number,
-    engineVib: number,
-    isNight: boolean,
-  ): void {
-    const rearX = -32;
-    const frontX = 34;
-    const wheelY = -17;
-    const wheelR = 17;
-
-    // Ground shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
-    ctx.beginPath();
-    ctx.ellipse(0, 2, 54, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Draw wheels (rear wheel freezes when seizedHard & not pedalingHome)
-    this.drawWheel(ctx, rearX, wheelY, wheelR, this.rearWheelAngle);
-    this.drawWheel(ctx, frontX, wheelY, wheelR, this.wheelAngle);
-
-    ctx.save();
-    ctx.translate(0, bounce);
-
-    // Frame/Swingarm draws BEFORE Cylinder, which draws BEFORE Exhaust
-    this.drawFrameByMake(
-      ctx,
-      snap.bikeMake,
-      snap.bikeColorHex,
-      snap.bikeAccentHex,
-      isNight,
-    );
-
-    // Cylinder head & block
-    this.drawCylinder(
-      ctx,
-      snap.cylinderVisual,
-      snap.chtC,
-      engineVib,
-      this.detonationFlashSec,
-    );
-
-    // Exhaust pipe sits naturally outside the frame & cylinder
-    this.drawExhaust(ctx, snap.exhaustVisual, engineVib, this.backfireTimerSec);
-
-    // Animated pedals & rider
-    this.drawRiderAndPedals(ctx, snap);
-
-    ctx.restore();
-  }
-
-  private drawWheel(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    r: number,
-    angle: number,
-  ): void {
-    ctx.save();
-    ctx.translate(cx, cy);
-
-    // Tire
-    ctx.fillStyle = "#18181B";
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Rim
-    ctx.fillStyle = "#E4E4E7";
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Spinning spokes
-    ctx.rotate(angle);
-    ctx.strokeStyle = "#52525B";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 5; i++) {
-      const a = (i * Math.PI * 2) / 5;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * (r - 6), Math.sin(a) * (r - 6));
-      ctx.stroke();
-    }
-
-    // Center hub
-    ctx.fillStyle = "#FFD700";
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  private drawExhaust(
-    ctx: CanvasRenderingContext2D,
-    visual: RideTelemetrySnapshot["exhaustVisual"],
-    vib: number,
-    backfireTimerSec: number,
-  ): void {
-    ctx.save();
-    ctx.translate(0, vib * 0.5);
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.5;
-
-    if (visual === "stock") {
-      // Classic straight cigar muffler
-      ctx.fillStyle = "#3F3F46";
-      ctx.beginPath();
-      ctx.moveTo(6, -18);
-      ctx.lineTo(-46, -18);
-      ctx.lineTo(-46, -12);
-      ctx.lineTo(8, -12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      // Expansion chamber (chrome/silver for performance, stealth black + gold for race)
-      ctx.fillStyle = visual === "race" ? "#27272A" : "#D4D4D8";
-      ctx.beginPath();
-      ctx.moveTo(8, -20);
-      ctx.lineTo(-4, -14);
-      ctx.lineTo(-26, -11);
-      ctx.lineTo(-40, -17);
-      ctx.lineTo(-42, -23);
-      ctx.lineTo(-24, -21);
-      ctx.lineTo(-4, -19);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Stinger silencer
-      ctx.fillStyle = visual === "race" ? "#FFD700" : "#52525B";
-      ctx.fillRect(-56, -28, 16, 7);
-      ctx.strokeRect(-56, -28, 16, 7);
-    }
-
-    // V6: Brief orange/blue flame pop at exhaust stinger tip on throttle-chop / misfire
-    if (backfireTimerSec > 0) {
-      const progress = backfireTimerSec / 0.085;
-      const tip = this.getExhaustTipOffset(visual);
-      const flameLen = 10 + progress * 11;
-
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, progress * 1.25);
-      // Outer orange flame tongue
-      ctx.fillStyle = "#F97316";
-      ctx.beginPath();
-      ctx.moveTo(tip.x, tip.y - 4);
-      ctx.lineTo(tip.x - flameLen, tip.y);
-      ctx.lineTo(tip.x, tip.y + 4);
-      ctx.closePath();
-      ctx.fill();
-
-      // Inner blue/white core
-      ctx.fillStyle = "#38BDF8";
-      ctx.beginPath();
-      ctx.moveTo(tip.x, tip.y - 2);
-      ctx.lineTo(tip.x - flameLen * 0.55, tip.y);
-      ctx.lineTo(tip.x, tip.y + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    ctx.restore();
-  }
-
-  private drawCylinder(
-    ctx: CanvasRenderingContext2D,
-    visual: RideTelemetrySnapshot["cylinderVisual"],
-    chtC: number,
-    vib: number,
-    detonationFlashSec: number,
-  ): void {
-    const isBigKit = visual !== "stock";
-    const cylW = isBigKit ? 18 : 13;
-    const cylH = isBigKit ? 16 : 12;
-    const cx = 6;
-    const cy = -28 + vib;
-
-    ctx.save();
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.5;
-
-    // Hot cylinder glow when approaching/in seizure range
-    if (chtC > 195) {
-      ctx.fillStyle = "rgba(239, 68, 68, 0.35)";
-      ctx.beginPath();
-      ctx.arc(cx + cylW / 2, cy + cylH / 2, 16, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.fillStyle =
-      visual === "race" ? "#FFD700" : isBigKit ? "#E4E4E7" : "#71717A";
-    ctx.fillRect(cx, cy, cylW, cylH);
-    ctx.strokeRect(cx, cy, cylW, cylH);
-
-    // Cooling fins
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 1.5;
-    const finCount = isBigKit ? 4 : 3;
-    for (let i = 1; i <= finCount; i++) {
-      const fy = cy + (cylH / (finCount + 1)) * i;
-      ctx.beginPath();
-      ctx.moveTo(cx + 1, fy);
-      ctx.lineTo(cx + cylW - 1, fy);
-      ctx.stroke();
-    }
-
-    // V6: Sharp white-gold detonation flash ring at cylinder head (~140ms)
-    if (detonationFlashSec > 0) {
-      const remain = Math.min(1, detonationFlashSec / 0.14);
-      const expand = 1 - remain;
-      const headX = cx + cylW * 0.55;
-      const headY = cy + 3;
-      const radius = 9 + expand * 12;
-
-      ctx.save();
-      ctx.globalAlpha = remain;
-      ctx.strokeStyle = "#FFD700";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(headX, headY, radius, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = "#FFFFFF";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(headX, headY, radius * 0.72, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    ctx.restore();
-  }
-
-  private drawFrameByMake(
-    ctx: CanvasRenderingContext2D,
-    make: SimBikeMake,
-    colorHex: string,
-    accentHex: string,
-    isNight: boolean,
-  ): void {
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 3;
-
-    // Rear swingarm + shock
-    ctx.fillStyle = "#27272A";
-    ctx.beginPath();
-    ctx.moveTo(-32, -18);
-    ctx.lineTo(-4, -22);
-    ctx.lineTo(-4, -17);
-    ctx.lineTo(-32, -14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Rear shock absorber
-    ctx.strokeStyle = "#E4E4E7";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-30, -20);
-    ctx.lineTo(-21, -39);
-    ctx.stroke();
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 3;
-
-    // Front forks (with black rubber gaiters on Derbi SL & Tomos A35; body-color uppers on Maxi & Hobbit)
-    ctx.fillStyle = "#D4D4D8";
-    ctx.beginPath();
-    ctx.moveTo(32, -17);
-    ctx.lineTo(18, -55);
-    ctx.lineTo(23, -56);
-    ctx.lineTo(36, -18);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.strokeStyle =
-      make === "derbi-variant" || make === "tomos-a35" ? "#18181B" : colorHex;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(21, -52);
-    ctx.lineTo(28, -32);
-    ctx.stroke();
-
-    // Front fender (contrast black on Puch Maxi; body color on others)
-    ctx.strokeStyle = make === "puch-maxi" ? "#18181B" : colorHex;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(34, -17, 20, Math.PI * 1.15, Math.PI * 1.82);
-    ctx.stroke();
-
-    // Handlebars (lower swept on Derbi SL, higher swept on Maxi & Hobbit)
-    ctx.strokeStyle = make === "derbi-variant" ? "#27272A" : "#09090B";
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    if (make === "derbi-variant") {
-      ctx.moveTo(20, -55);
-      ctx.lineTo(15, -60);
-      ctx.lineTo(6, -59);
-    } else {
-      ctx.moveTo(20, -55);
-      ctx.lineTo(16, -66);
-      ctx.lineTo(7, -65);
-    }
-    ctx.stroke();
-
-    // Make-specific silhouette matching Pedal Code Army Stable reference photos
-    ctx.fillStyle = colorHex;
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 3;
-
-    if (make === "puch-maxi") {
-      // Stamped sheet-metal step-through monocoque + straight diagonal fuel tank + chrome side trim
-      ctx.beginPath();
-      ctx.moveTo(-36, -34);
-      ctx.lineTo(-22, -44);
-      ctx.lineTo(-10, -44);
-      ctx.lineTo(-4, -31);
-      ctx.lineTo(6, -31);
-      ctx.lineTo(19, -51);
-      ctx.lineTo(24, -45);
-      ctx.lineTo(9, -24);
-      ctx.lineTo(-14, -24);
-      ctx.lineTo(-34, -28);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Chrome lower trim rail & black PUCH tank badge
-      ctx.strokeStyle = "#F4F4F5";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-24, -40);
-      ctx.lineTo(-12, -28);
-      ctx.lineTo(7, -28);
-      ctx.stroke();
-
-      ctx.strokeStyle = "#18181B";
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(9, -36);
-      ctx.lineTo(19, -46);
-      ctx.stroke();
-
-      // Chrome rear rack behind saddle
-      ctx.strokeStyle = "#E4E4E7";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(-38, -42);
-      ctx.lineTo(-24, -42);
-      ctx.stroke();
-    } else if (make === "honda-hobbit") {
-      // Deep step-through U-frame + long silver variator housing + iconic white/cream downtube leg-shield!
-      // Long silver vented PA50 variator swingarm cover
-      ctx.fillStyle = "#A1A1AA";
-      ctx.beginPath();
-      ctx.roundRect(-34, -24, 34, 11, 5);
-      ctx.fill();
-      ctx.stroke();
-
-      // Painted rear U-frame & rack spine
-      ctx.fillStyle = colorHex;
-      ctx.beginPath();
-      ctx.moveTo(-37, -38);
-      ctx.lineTo(-14, -42);
-      ctx.lineTo(-6, -28);
-      ctx.lineTo(8, -28);
-      ctx.lineTo(19, -48);
-      ctx.lineTo(23, -44);
-      ctx.lineTo(11, -23);
-      ctx.lineTo(-12, -23);
-      ctx.lineTo(-35, -31);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Signature WHITE/CREAM front downtube shield + flat footboard
-      ctx.fillStyle = "#FAFAF9";
-      ctx.beginPath();
-      ctx.moveTo(-5, -28);
-      ctx.lineTo(8, -28);
-      ctx.lineTo(19, -47);
-      ctx.lineTo(23, -44);
-      ctx.lineTo(10, -24);
-      ctx.lineTo(-5, -24);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Wrap-around chrome rear rack
-      ctx.strokeStyle = "#E4E4E7";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(-38, -43);
-      ctx.lineTo(-22, -43);
-      ctx.stroke();
-    } else if (make === "derbi-variant") {
-      // Authentic Derbi Variant SL: boxy trapezoidal rear under-seat body + low flat step-through
-      // spine curving cleanly up a steep diagonal front downtube (NO top tank, NO fairing!)
-      ctx.beginPath();
-      ctx.moveTo(-34, -43);
-      ctx.lineTo(-8, -43);
-      ctx.lineTo(-1, -29);
-      ctx.lineTo(11, -29);
-      ctx.lineTo(20, -51);
-      ctx.lineTo(25, -48);
-      ctx.lineTo(14, -23);
-      ctx.lineTo(-20, -23);
-      ctx.lineTo(-34, -34);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Lower step-through rail accent stripe
-      ctx.strokeStyle = accentHex;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-16, -26);
-      ctx.lineTo(11, -26);
-      ctx.lineTo(20, -47);
-      ctx.stroke();
-    } else {
-      // Authentic Tomos A35: chunky straight diagonal box-section tank + horizontal side-body skirt
-      // + angled seat tower + swept aerodynamic body-color front headlight cowling!
-      ctx.beginPath();
-      ctx.moveTo(-34, -30);
-      ctx.lineTo(-14, -42);
-      ctx.lineTo(-8, -42);
-      ctx.lineTo(-2, -30);
-      ctx.lineTo(6, -30);
-      ctx.lineTo(19, -51);
-      ctx.lineTo(24, -46);
-      ctx.lineTo(9, -24);
-      ctx.lineTo(-34, -24);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Horizontal A35 side skirt accent stripe
-      ctx.fillStyle = accentHex;
-      ctx.fillRect(-30, -28, 30, 3);
-    }
-
-    // Saddle (long flat bench on Derbi SL, high-backed sloped solo on Hobbit, chunky flat-top on Maxi/Tomos)
-    ctx.fillStyle = "#18181B";
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.5;
-    if (make === "derbi-variant") {
-      ctx.beginPath();
-      ctx.roundRect(-34, -50, 29, 7, 2);
-      ctx.fill();
-      ctx.stroke();
-    } else if (make === "honda-hobbit") {
-      ctx.beginPath();
-      ctx.moveTo(-26, -53);
-      ctx.lineTo(-6, -48);
-      ctx.lineTo(-7, -42);
-      ctx.lineTo(-26, -42);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.roundRect(-27, -50, 22, 8, 3);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // Headlight + Tomos A35 front aero fairing + beam
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.5;
-    if (make === "tomos-a35") {
-      // Iconic swept Tomos A35 aerodynamic front headlight cowling
-      ctx.fillStyle = colorHex;
-      ctx.beginPath();
-      ctx.moveTo(18, -62);
-      ctx.quadraticCurveTo(28, -58, 30, -45);
-      ctx.lineTo(21, -44);
-      ctx.lineTo(18, -54);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else if (make === "honda-hobbit") {
-      // Painted rectangular hooded Hobbit headlight
-      ctx.fillStyle = colorHex;
-      ctx.fillRect(21, -56, 10, 9);
-      ctx.strokeRect(21, -56, 10, 9);
-    } else if (make === "derbi-variant") {
-      // Classic round chrome headlight
-      ctx.fillStyle = "#D4D4D8";
-      ctx.beginPath();
-      ctx.arc(25, -52, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      // Classic round black Puch Maxi headlight bucket
-      ctx.fillStyle = "#18181B";
-      ctx.beginPath();
-      ctx.arc(25, -51, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // Headlight lens + beam cone
-    ctx.fillStyle = "#FEF08A";
-    ctx.fillRect(29, -54, 3, 6);
-    if (isNight) {
-      const beam = ctx.createLinearGradient(32, -51, 210, -25);
-      beam.addColorStop(0, "rgba(254, 240, 138, 0.48)");
-      beam.addColorStop(1, "rgba(254, 240, 138, 0)");
-      ctx.fillStyle = beam;
-      ctx.beginPath();
-      ctx.moveTo(32, -54);
-      ctx.lineTo(220, -78);
-      ctx.lineTo(220, -4);
-      ctx.lineTo(32, -48);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-
-  private drawRiderAndPedals(
-    ctx: CanvasRenderingContext2D,
-    snap: RideTelemetrySnapshot,
-  ): void {
-    const tuckAmt = snap.tuck ? 1 : 0;
-    const isPedaling = snap.pedaling;
-
-    // Crank & pedal animation
-    const crankX = -3;
-    const crankY = -19;
-    const pedX = crankX + Math.cos(this.pedalAngle) * 8;
-    const pedY = crankY + Math.sin(this.pedalAngle) * 8;
-
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(crankX, crankY);
-    ctx.lineTo(pedX, pedY);
-    ctx.stroke();
-
-    // Torso lean angle (upright vs aero tuck)
-    const hipX = -15;
-    const hipY = -49;
-    const shoulderX = hipX + 6 + tuckAmt * 14;
-    const shoulderY = hipY - 22 + tuckAmt * 11;
-    const headX = shoulderX + 3 + tuckAmt * 7;
-    const headY = shoulderY - 12 + tuckAmt * 3;
-
-    // Leg (hip -> knee -> pedal): outline first, inner fill on top, isolated lineCap
-    const kneeX = (hipX + pedX) * 0.5 + 9;
-    const kneeY = (hipY + pedY) * 0.5 - (isPedaling ? 5 : 2);
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(hipX, hipY + 2);
-    ctx.lineTo(kneeX, kneeY);
-    ctx.lineTo(pedX, pedY);
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 10;
-    ctx.stroke();
-    ctx.strokeStyle = "#1E293B";
-    ctx.lineWidth = 6;
-    ctx.stroke();
-    ctx.restore();
-
-    // Jacket torso & arm (isolated lineCap)
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 13;
-    ctx.beginPath();
-    ctx.moveTo(hipX, hipY);
-    ctx.lineTo(shoulderX, shoulderY);
-    ctx.stroke();
-
-    ctx.strokeStyle = "#18181B";
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    ctx.moveTo(hipX, hipY);
-    ctx.lineTo(shoulderX, shoulderY);
-    ctx.stroke();
-
-    // V8: Visibly animate clutch pull, choke reach, or kill-switch hand shift
-    const isDerbi = snap.bikeMake === "derbi-variant";
-    const baseGripX = 10;
-    const baseGripY = isDerbi ? -59 : -64;
-    const killActive = snap.stallReason === "kill-switch";
-    const handX = snap.choke
-      ? 5
-      : killActive
-        ? baseGripX + 4
-        : snap.clutchPulled
-          ? baseGripX - 2
-          : baseGripX;
-    const handY = snap.choke
-      ? -36
-      : killActive
-        ? baseGripY - 2
-        : snap.clutchPulled
-          ? baseGripY + 1.5
-          : baseGripY;
-
-    // Clutch lever on handlebar (pulled inward toward grip when clutchPulled is true)
-    ctx.strokeStyle = snap.clutchPulled ? "#22D3EE" : "#D4D4D8";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(baseGripX - 2, baseGripY + 2);
-    ctx.lineTo(
-      baseGripX - (snap.clutchPulled ? 6 : 10),
-      baseGripY + (snap.clutchPulled ? 3 : 6),
-    );
-    ctx.stroke();
-
-    // Kill switch thumb button highlight when engaged
-    if (killActive) {
-      ctx.fillStyle = "#EF4444";
-      ctx.beginPath();
-      ctx.arc(baseGripX + 4, baseGripY - 3, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Arm reaching to handlebars (or down to choke lever when choke is active)
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(shoulderX, shoulderY + 2);
-    ctx.lineTo(handX, handY);
-    ctx.stroke();
-    ctx.strokeStyle = "#27272A";
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    // Gloved hand
-    ctx.fillStyle = snap.clutchPulled ? "#22D3EE" : "#09090B";
-    ctx.beginPath();
-    ctx.arc(handX, handY, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // V8: Helmet (PCA Gold #FFD700 with crisp black racing stripe + dark visor)
-    ctx.fillStyle = "#FFD700";
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(headX, headY, 10.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Crisp black racing stripe over helmet crown
-    ctx.save();
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(headX, headY, 7.5, Math.PI * 1.05, Math.PI * 1.9);
-    ctx.stroke();
-    ctx.restore();
-
-    // Visor
-    ctx.fillStyle = "#09090B";
-    ctx.beginPath();
-    ctx.roundRect(headX + 2, headY - 4, 9, 6, 2);
-    ctx.fill();
-  }
-
   private updateAndDrawSmoke(
     ctx: CanvasRenderingContext2D,
     dt: number,
@@ -2036,7 +2141,6 @@ export class RideRenderer {
   ): void {
     const density = snap.smoke.density;
     if (snap.engineRunning && !snap.stalled && density > 0.04) {
-      // V6: Modulate smoke puff timing with RPM and misfirePattern
       const rpmPuffHz = Math.max(8, Math.min(44, (snap.rpm / 60) * 0.45));
       const emitRate = rpmPuffHz * (0.45 + density * 0.95);
       this.smokeAccum += emitRate * dt;
@@ -2069,7 +2173,7 @@ export class RideRenderer {
       const progress = p.life / p.maxLife;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vy -= 14 * dt; // warm exhaust rises straight up in world space
+      p.vy -= 14 * dt;
       p.vx *= Math.pow(0.45, dt);
       p.radius = p.radius + (p.maxRadius - p.radius) * Math.min(1, dt * 4);
 
@@ -2106,7 +2210,6 @@ export class RideRenderer {
   ): boolean {
     switch (snap.misfirePattern) {
       case "alternate":
-        // Rhythmic double-gap puffs: puff…puff (rich 4-stroking visual)
         return step % 4 === 0 || step % 4 === 1;
       case "random": {
         const skipChance = Math.min(0.75, Math.max(0.28, snap.misfireRate));
@@ -2156,46 +2259,6 @@ export class RideRenderer {
     p.maxLife = tint === "thick-blue-grey" ? 1.15 : 0.75;
     p.tint = tint;
     p.outlined = tint === "thick-blue-grey" && density > 0.45;
-  }
-
-  private drawHeatShimmer(
-    ctx: CanvasRenderingContext2D,
-    chtC: number,
-    bounce: number,
-  ): void {
-    const intensity = Math.min(1, (chtC - 180) / 55);
-    const waveCount = 4;
-
-    ctx.save();
-    ctx.lineCap = "round";
-
-    for (let i = 0; i < waveCount; i++) {
-      const baseX = 7 + i * 5;
-      const baseY = -32 + bounce;
-      ctx.beginPath();
-      for (let step = 0; step <= 5; step++) {
-        const py = baseY - step * 6;
-        const px =
-          baseX +
-          Math.sin(this.elapsedRenderSec * 14 + i * 1.4 + step * 1.1) *
-            (2.2 + intensity * 2.2);
-        if (step === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      // Subtle dark halo so heat waves pop against bright Oakland sky
-      ctx.strokeStyle = `rgba(9, 9, 11, ${0.42 + intensity * 0.25})`;
-      ctx.lineWidth = 4.5;
-      ctx.stroke();
-
-      // High-contrast orange/red wavy heat lines
-      ctx.strokeStyle =
-        chtC > 215
-          ? `rgba(239, 68, 68, ${0.72 + intensity * 0.28})`
-          : `rgba(249, 115, 22, ${0.65 + intensity * 0.3})`;
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-    }
-    ctx.restore();
   }
 
   private drawSpeedLines(

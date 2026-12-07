@@ -1,8 +1,10 @@
 // Canvas 2D Nighttime Oakland Waterfront 2-Lane Drag Strip Renderer.
 // Renders both the player's and rival's real-physics 2-stroke mopeds side-by-side
-// with an animated Christmas Tree, Port of Oakland cranes, floodlights, and exhaust smoke.
+// using the single-source-of-truth Tuning Rides moped canvas renderer, with an
+// animated Christmas Tree, Port of Oakland cranes, floodlights, and exhaust smoke.
 
-import type { SimBikeMake, SmokeTint } from "../contract";
+import type { SmokeTint } from "../contract";
+import { drawSharedMopedCanvas } from "../render/shared-bike-canvas";
 import { DRAG_STRIP_LENGTH_M, type DragState, SIXTY_FOOT_M } from "./drag-sim";
 
 interface SmokePuff {
@@ -68,8 +70,8 @@ export class DragRenderer {
       this.smokeTimer -= 1;
       if (state.playerEngine.running && state.playerEngine.smokeDensity > 0.04) {
         this.smoke.push({
-          x: playerScreenX - 38,
-          y: playerLaneY - 6,
+          x: playerScreenX - 44,
+          y: playerLaneY - 10,
           vx: -70 - state.playerSpeedMps * 8,
           vy: -12 - Math.random() * 14,
           r: 5 + state.playerEngine.smokeDensity * 7,
@@ -86,8 +88,8 @@ export class DragRenderer {
         rivalScreenX < w + 60
       ) {
         this.smoke.push({
-          x: rivalScreenX - 34,
-          y: rivalLaneY - 6,
+          x: rivalScreenX - 38,
+          y: rivalLaneY - 8,
           vx: -65 - state.rivalSpeedMps * 8,
           vy: -10 - Math.random() * 12,
           r: 4.5,
@@ -191,7 +193,6 @@ export class DragRenderer {
       const mx = playerScreenX + (mk.m - state.playerX) * pxPerMeter;
       if (mx < -80 || mx > w + 80) continue;
       if (mk.m === DRAG_STRIP_LENGTH_M) {
-        // Checkered finish strip
         for (let row = 0; row < 12; row++) {
           for (let col = 0; col < 2; col++) {
             ctx.fillStyle = (row + col) % 2 === 0 ? "#F4EFE6" : "#09090B";
@@ -218,7 +219,7 @@ export class DragRenderer {
       ctx.fillText(mk.label, mx, horizonY - 14);
     }
 
-    // 3. Glowing Christmas Tree right at the start line!
+    // 3. Glowing Christmas Tree right at the start line
     const treeX = playerScreenX + (3 - state.playerX) * pxPerMeter;
     if (treeX > -60 && treeX < w + 80) {
       this.drawChristmasTree(ctx, treeX, horizonY + 4, state.treeStage);
@@ -239,40 +240,51 @@ export class DragRenderer {
       ctx.fill();
     }
 
-    // 5. Rival Bike (Top Lane)
+    // 5. Rival Bike (Top Lane) — shared Tuning Rides renderer scaled for depth
     const rivalScreenX = playerScreenX + (state.rivalX - state.playerX) * pxPerMeter;
     if (rivalScreenX > -120 && rivalScreenX < w + 120) {
-      this.drawBike(
-        ctx,
-        rivalScreenX,
-        rivalLaneY,
-        0.92,
-        state.rivalBike.make,
-        state.rivalBike.colorHex,
-        state.rivalBike.accentHex,
-        state.rivalProfile.exhaustVisual,
-        this.rivalWheel,
-        state.rivalSpeedMps > 10.5,
-        state.rival.name,
-        "#38BDF8",
-      );
+      ctx.save();
+      ctx.translate(rivalScreenX, rivalLaneY + 8);
+      drawSharedMopedCanvas(ctx, {
+        make: state.rivalBike.make,
+        colorHex: state.rivalBike.colorHex,
+        accentHex: state.rivalBike.accentHex,
+        cylinderVisual: state.rivalProfile.cylinderVisual,
+        exhaustVisual: state.rivalProfile.exhaustVisual,
+        airFilterVisual: state.rivalProfile.airFilterVisual,
+        wheelAngle: this.rivalWheel,
+        isNight: true,
+        scale: 0.78,
+        chtC: state.rivalEngine.chtC,
+        tuck: state.rivalSpeedMps > 10.5,
+        helmetColorHex: "#38BDF8",
+        tag: state.rival.name,
+        tagColor: "#38BDF8",
+      });
+      ctx.restore();
     }
 
-    // 6. Player Bike (Bottom Lane)
-    this.drawBike(
-      ctx,
-      playerScreenX,
-      playerLaneY,
-      1.06,
-      state.playerBike.make,
-      state.playerBike.colorHex,
-      state.playerBike.accentHex,
-      state.playerProfile.exhaustVisual,
-      this.playerWheel,
-      state.playerTuck,
-      "YOU",
-      "#E09F1F",
-    );
+    // 6. Player Bike (Bottom Lane) — shared Tuning Rides renderer
+    ctx.save();
+    ctx.translate(playerScreenX, playerLaneY + 8);
+    drawSharedMopedCanvas(ctx, {
+      make: state.playerBike.make,
+      colorHex: state.playerBike.colorHex,
+      accentHex: state.playerBike.accentHex,
+      cylinderVisual: state.playerProfile.cylinderVisual,
+      exhaustVisual: state.playerProfile.exhaustVisual,
+      airFilterVisual: state.playerProfile.airFilterVisual,
+      wheelAngle: this.playerWheel,
+      isNight: true,
+      scale: 0.9,
+      chtC: state.playerEngine.chtC,
+      showHeatShimmer: true,
+      elapsedSec: state.raceClockSec,
+      tuck: state.playerTuck,
+      tag: "YOU",
+      tagColor: "#E09F1F",
+    });
+    ctx.restore();
 
     // 7. Powerband speed lines
     if (state.playerEngine.powerbandActive && state.playerSpeedMps > 10) {
@@ -298,7 +310,6 @@ export class DragRenderer {
     stage: DragState["treeStage"],
   ): void {
     ctx.save();
-    // Mast
     ctx.fillStyle = "#27272A";
     ctx.strokeStyle = "#09090B";
     ctx.lineWidth = 2;
@@ -330,164 +341,6 @@ export class DragRenderer {
       ctx.fill();
       ctx.stroke();
     }
-    ctx.restore();
-  }
-
-  private drawBike(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    scale: number,
-    make: SimBikeMake,
-    colorHex: string,
-    accentHex: string,
-    exhaustVisual: "stock" | "performance" | "race",
-    wheelAngle: number,
-    tucking: boolean,
-    tag: string,
-    tagColor: string,
-  ): void {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-
-    // Shadow
-    ctx.fillStyle = "rgba(0,0,0,0.5)";
-    ctx.beginPath();
-    ctx.ellipse(0, 8, 40, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Wheels
-    for (const wx of [-24, 25]) {
-      ctx.save();
-      ctx.translate(wx, -6);
-      ctx.fillStyle = "#111114";
-      ctx.strokeStyle = "#09090B";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#E4E4E7";
-      ctx.beginPath();
-      ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.rotate(wheelAngle);
-      ctx.strokeStyle = "#52525B";
-      ctx.lineWidth = 1.5;
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(a) * 8, Math.sin(a) * 8);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // Exhaust
-    ctx.fillStyle = exhaustVisual === "race" ? "#E09F1F" : exhaustVisual === "performance" ? "#D4D4D8" : "#52525B";
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2;
-    ctx.fillRect(-38, -10, 42, 5);
-    ctx.strokeRect(-38, -10, 42, 5);
-
-    // Frame silhouette
-    ctx.fillStyle = colorHex;
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    if (make === "honda-hobbit") {
-      ctx.moveTo(-26, -22);
-      ctx.lineTo(-8, -24);
-      ctx.lineTo(-2, -14);
-      ctx.lineTo(8, -14);
-      ctx.lineTo(15, -30);
-      ctx.lineTo(19, -25);
-      ctx.lineTo(9, -10);
-      ctx.lineTo(-10, -10);
-    } else if (make === "derbi-variant") {
-      ctx.moveTo(-26, -25);
-      ctx.lineTo(-4, -25);
-      ctx.lineTo(0, -15);
-      ctx.lineTo(10, -15);
-      ctx.lineTo(16, -31);
-      ctx.lineTo(20, -27);
-      ctx.lineTo(10, -10);
-      ctx.lineTo(-16, -10);
-    } else {
-      ctx.moveTo(-24, -20);
-      ctx.lineTo(-12, -26);
-      ctx.lineTo(-4, -26);
-      ctx.lineTo(0, -16);
-      ctx.lineTo(7, -16);
-      ctx.lineTo(15, -31);
-      ctx.lineTo(19, -26);
-      ctx.lineTo(7, -10);
-      ctx.lineTo(-14, -10);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Accent stripe
-    ctx.strokeStyle = accentHex;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-12, -14);
-    ctx.lineTo(7, -14);
-    ctx.stroke();
-
-    // Fork + Headlight cone
-    ctx.strokeStyle = "#E4E4E7";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(25, -6);
-    ctx.lineTo(15, -34);
-    ctx.stroke();
-
-    ctx.fillStyle = "rgba(254, 240, 138, 0.16)";
-    ctx.beginPath();
-    ctx.moveTo(20, -29);
-    ctx.lineTo(135, -48);
-    ctx.lineTo(135, 2);
-    ctx.closePath();
-    ctx.fill();
-
-    // Rider (crouches low in full aero tuck!)
-    const leanY = tucking ? 9 : 0;
-    const leanX = tucking ? 7 : 0;
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 9;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(-14, -25);
-    ctx.lineTo(-2 + leanX, -42 + leanY);
-    ctx.stroke();
-    ctx.strokeStyle = "#27272A";
-    ctx.lineWidth = 5.5;
-    ctx.stroke();
-
-    // Helmet
-    ctx.fillStyle = tag === "YOU" ? "#E09F1F" : tagColor;
-    ctx.strokeStyle = "#09090B";
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(2 + leanX, -49 + leanY, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Floating rider tag
-    ctx.fillStyle = "#09090B";
-    ctx.fillRect(-26, -74, 52, 13);
-    ctx.strokeStyle = tagColor;
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(-26, -74, 52, 13);
-    ctx.fillStyle = tagColor;
-    ctx.font = "bold 8px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(tag.slice(0, 10).toUpperCase(), 0, -64.5);
-
     ctx.restore();
   }
 }
