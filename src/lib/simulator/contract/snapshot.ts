@@ -188,10 +188,15 @@ export interface SimStoreActions {
   setStandInput: (this: void, partial: Partial<StandTestInput>) => void;
   kickStandTest: (this: void) => void;
 
-  // Economy
+  // Economy & Customer Contracts
   buyPart: (this: void, partId: string) => boolean;
   buyUpgrade: (this: void, upgradeId: UpgradeId) => boolean;
   buyCraigslistBike: (this: void, listingId: string) => boolean;
+  acceptCustomerJob: (this: void, jobId: string) => boolean;
+  deliverCustomerJob: (this: void) => { passed: boolean; feedback: string };
+  abandonCustomerJob: (this: void) => void;
+  recordDynoPeakHp: (this: void, peakHp: number) => void;
+  claimDailyChallenge: (this: void) => boolean;
 
   // Ride & Runner lifecycle
   startRide: (this: void, routeId: RouteId) => void;

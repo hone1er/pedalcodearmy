@@ -108,6 +108,9 @@ export const SaveSchema: z.ZodType<SimSaveState> = z.object({
   completedRoutes: z.array(routeIdSchema),
   routeMedals: z.record(routeIdSchema, z.array(routeMedalSchema)).optional(),
   runnerBestDistanceM: z.number().finite().min(0).optional(),
+  completedJobs: z.array(z.string()).optional(),
+  activeJobId: z.string().nullable().optional(),
+  claimedDailyDate: z.string().nullable().optional(),
   journal: z.array(
     z.object({
       id: z.string(),

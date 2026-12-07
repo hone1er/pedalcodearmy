@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   ChevronDown,
+  ClipboardList,
   Flame,
   LogOut,
   MapPin,
@@ -34,6 +35,7 @@ import { getRouteById } from "@/lib/simulator/ride/routes";
 import { getActiveBike, useSimStore } from "@/lib/simulator/store/sim-store";
 import { MopedPreviewSvg } from "./shared/bike-frame-svg";
 import { CareerModal } from "./career/career-modal";
+import { ContractsBoard } from "./contracts/contracts-board";
 import { GarageView } from "./garage/garage-view";
 import {
   ROUTE_MEDAL_ORDER,
@@ -46,7 +48,10 @@ import { CraigslistMarket } from "./shop/craigslist-market";
 import { PartsCounter } from "./shop/parts-counter";
 
 const PHASE_TABS: Array<{
-  phase: Extract<SimPhase, "GARAGE" | "MAP" | "RUNNER" | "SHOP" | "CRAIGSLIST">;
+  phase: Extract<
+    SimPhase,
+    "GARAGE" | "MAP" | "RUNNER" | "SHOP" | "CRAIGSLIST" | "JOBS"
+  >;
   label: string;
   shortLabel: string;
   zoneTitle: string;
@@ -92,6 +97,14 @@ const PHASE_TABS: Array<{
     zoneTitle: "EAST BAY CLASSIFIEDS",
     hotkey: "5",
     icon: Tag,
+  },
+  {
+    phase: "JOBS",
+    label: "Repair Jobs",
+    shortLabel: "Jobs",
+    zoneTitle: "CUSTOMER REPAIR JOBS",
+    hotkey: "6",
+    icon: ClipboardList,
   },
 ];
 
@@ -466,7 +479,7 @@ export function SimulatorRoot() {
   const switchStation = (
     nextPhase: Extract<
       SimPhase,
-      "GARAGE" | "MAP" | "RUNNER" | "SHOP" | "CRAIGSLIST"
+      "GARAGE" | "MAP" | "RUNNER" | "SHOP" | "CRAIGSLIST" | "JOBS"
     >,
   ) => {
     if (nextPhase !== phase) {
@@ -1049,6 +1062,8 @@ export function SimulatorRoot() {
                 initialSlotFilter={shopSlotFilter}
                 onClearSlotFilter={() => setShopSlotFilter(null)}
               />
+            ) : phase === "JOBS" ? (
+              <ContractsBoard />
             ) : (
               <CraigslistMarket />
             )}
@@ -1060,7 +1075,7 @@ export function SimulatorRoot() {
       {!hideChrome && (
         <nav
           aria-label="Game modes"
-          className="grid shrink-0 grid-cols-5 border-t border-cream/15 bg-[#141210] pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="grid shrink-0 grid-cols-6 border-t border-cream/15 bg-[#141210] pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {PHASE_TABS.map(({ phase: tabPhase, shortLabel, icon: Icon }) => {
             const active = phase === tabPhase;

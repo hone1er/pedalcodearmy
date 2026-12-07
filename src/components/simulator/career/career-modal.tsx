@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { playUiSfx, triggerHaptic } from "@/lib/simulator/audio/ui-sfx";
+import { isCustomerBikeId } from "@/lib/simulator/contracts/jobs";
 import { getPartById } from "@/lib/simulator/economy/catalog";
 import { ROUTES } from "@/lib/simulator/ride/routes";
 import {
@@ -38,6 +39,9 @@ const ALL_BADGE_IDS: BadgeId[] = [
   "full-send",
   "leg-day",
   "parts-cannon",
+  "master-wrench",
+  "dyno-queen",
+  "fleet-boss",
 ];
 
 export interface CareerModalProps {
@@ -199,14 +203,14 @@ export function CareerModal({ open, onClose }: CareerModalProps) {
             <div className="flex items-center justify-between">
               <h3 className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-amber">
                 <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                Your Garage Fleet ({save.bikes.length} Mopeds)
+                Your Garage Fleet ({save.bikes.filter((b) => !isCustomerBikeId(b.id)).length} Mopeds)
               </h3>
               <span className="font-mono text-[10px] uppercase text-ink-muted-dark">
                 Click any bike to wrench
               </span>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {save.bikes.map((b) => {
+              {save.bikes.filter((b) => !isCustomerBikeId(b.id)).map((b) => {
                 const isActive = b.id === save.activeBikeId;
                 const exhaust = getPartById(b.parts.exhaust);
                 const cyl = getPartById(b.parts.cylinder);

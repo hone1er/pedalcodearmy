@@ -468,6 +468,22 @@ export const PARTS_CATALOG: PartSpec[] = [
     realVendorLabel: BUY_LABEL(MOPEDS_1977.label),
     visualTag: "stock",
   },
+  {
+    id: "gasket-reed-block",
+    name: "Ported Carbon Reed Block & Gasket",
+    slot: "intake-gasket",
+    vendor: "east-bay-speed",
+    price: 65,
+    repRequired: 25,
+    compatibleMakes: "all",
+    description:
+      "CNC reed spacer with carbon petals and fresh seals. Cures intake air leaks while sharpening throttle response and airflow. Jet up ~2 sizes.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    airflowMult: 1.06,
+    torqueMult: 1.05,
+    visualTag: "race",
+  },
 
   // ── CLUTCHES ───────────────────────────────────────────────────────────
   {
@@ -543,6 +559,22 @@ export const PARTS_CATALOG: PartSpec[] = [
     realVendorLabel: BUY_LABEL(TREATLAND.label),
     clutchGrip: 1.06,
     visualTag: "performance",
+  },
+  {
+    id: "belt-malossi-multivar",
+    name: "Malossi Multivar Variator & Belt Kit",
+    slot: "belt",
+    vendor: "east-bay-speed",
+    price: 95,
+    repRequired: 35,
+    compatibleMakes: ["honda-hobbit", "derbi-variant"],
+    description:
+      "Tuned roller ramps plus reinforced Kevlar belt. Holds the motor dead-center in the pipe powerband all the way to top speed.",
+    realVendorUrl: TREATLAND.url,
+    realVendorLabel: BUY_LABEL(TREATLAND.label),
+    clutchGrip: 1.16,
+    maxRpmBonus: 400,
+    visualTag: "race",
   },
 ];
 
@@ -724,6 +756,7 @@ const IDEAL_JET_DELTA: Record<string, number> = {
   "cyl-gilardoni-74": 10,
   "filter-mesh-pod": 2,
   "filter-velocity-stack": 4,
+  "gasket-reed-block": 2,
 };
 
 const MAKE_BASE_JET: Record<SimBikeMake, number> = {

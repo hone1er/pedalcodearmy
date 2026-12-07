@@ -294,6 +294,8 @@ interface ShopPart {
   includesTitle?: string;
   availability: string;
   shopifyEnabled?: boolean;
+  /** Always render the Get Notified waitlist button instead of Shopify checkout. */
+  waitlistOnly?: boolean;
   shopifyVariantId?: string;
   availableForSale?: boolean;
   /** Present only when the Shopify product has more than one variant. */
@@ -324,6 +326,7 @@ const PRINTED_PARTS: ShopPart[] = [
       "Direct fit for Puch Magnum models",
     ],
     availability: "Coming Soon",
+    waitlistOnly: true,
   },
   {
     id: "puch-magnum-side-cover-right",
@@ -686,9 +689,24 @@ function mergeCatalog(shopifyProducts: StorefrontProduct[]): ShopPart[] {
       mergedMedia = [...baseMedia, ...newModels];
     }
 
+    if (part.waitlistOnly) {
+      return {
+        ...part,
+        image: part.image ?? primaryImage,
+        media:
+          mergedMedia && mergedMedia.length > 0
+            ? mergedMedia
+            : shopifyMedia.length > 0
+              ? shopifyMedia
+              : undefined,
+        availability: "Coming Soon",
+        shopifyEnabled: false,
+        anchorId,
+      };
+    }
+
     if (
       part.id === "ram-airbox" ||
-      part.id === "puch-magnum-side-cover-left" ||
       part.id === "puch-magnum-side-cover-right"
     ) {
       const primaryVariant =
@@ -931,7 +949,7 @@ function ProductCard({ part, isPriorityCard }: { part: ShopPart; isPriorityCard:
               {availability}
             </RetroBadge>
           </div>
-          {part.shopifyEnabled ? (
+          {part.shopifyEnabled && !part.waitlistOnly ? (
             <>
               <ShopifyBuyButton
                 productId={part.id}

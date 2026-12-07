@@ -43,6 +43,10 @@ import type {
   PlugColor,
   ToolReading,
 } from "@/lib/simulator/contract";
+import {
+  getCustomerJobById,
+  isCustomerBikeId,
+} from "@/lib/simulator/contracts/jobs";
 import { DIAGNOSTIC_TOOLS, getToolById } from "@/lib/simulator/diagnostics/tools";
 import { computeBuildStats } from "@/lib/simulator/economy/build-stats";
 import {
@@ -143,6 +147,9 @@ export function GarageView({ onShopForSlot }: GarageViewProps) {
     cleanAirFilter,
     cleanCarburetor,
     customizeBike,
+    deliverCustomerJob,
+    abandonCustomerJob,
+    recordDynoPeakHp,
     startStandTest,
     stopStandTest,
     setStandInput,
@@ -450,8 +457,66 @@ export function GarageView({ onShopForSlot }: GarageViewProps) {
     },
   ];
 
+  const activeCustomerJob =
+    isCustomerBikeId(bike.id) && save.activeJobId
+      ? getCustomerJobById(save.activeJobId)
+      : undefined;
+
   return (
     <div className="space-y-4">
+      {/* Active Customer Repair Job Ticket Banner */}
+      {activeCustomerJob && (
+        <section
+          aria-label="Customer repair contract on lift"
+          className="rounded-[2px] border-2 border-amber bg-[#191610] px-4 py-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-amber">
+                <span>CUSTOMER REPAIR JOB</span>
+                <span className="text-cream/40">·</span>
+                <span className="text-cream/85">{activeCustomerJob.customerName}</span>
+                <span className="text-cream/40">·</span>
+                <span className="text-emerald-400">+${activeCustomerJob.rewardCash}</span>
+                <span className="text-cyan-300">+{activeCustomerJob.rewardRep} REP</span>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-cream/90">
+                &ldquo;{activeCustomerJob.complaint}&rdquo;
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const res = deliverCustomerJob();
+                  if (res.passed) {
+                    playUiSfx("buy-register");
+                    triggerHaptic("success");
+                  } else {
+                    playUiSfx("error-buzz");
+                    triggerHaptic("impact");
+                  }
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[2px] border-2 border-emerald-400 bg-emerald-400 px-3.5 py-1.5 font-mono text-xs font-bold uppercase text-[#0D0C0A] hover:bg-emerald-300 sm:min-h-0"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Deliver &amp; Test-Run
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playUiSfx("tab-click");
+                  abandonCustomerJob();
+                }}
+                className="rounded-[2px] border border-red-500/50 bg-red-950/40 px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-red-200 hover:bg-red-900/60"
+              >
+                Drop
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Compact Dismissible Onboarding Work Order */}
       {showWorkOrder && (
         <section
@@ -1653,6 +1718,7 @@ export function GarageView({ onShopForSlot }: GarageViewProps) {
                   bike={bike}
                   ensureSynth={ensureSynth}
                   onStopStandTest={stopStandTest}
+                  onPullComplete={recordDynoPeakHp}
                 />
               )}
 

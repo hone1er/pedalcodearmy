@@ -10,10 +10,11 @@ export type SimPhase =
   | "GARAGE"
   | "MAP"
   | "RUNNER"
-  | "RIDE"
-  | "ROADSIDE"
   | "SHOP"
-  | "CRAIGSLIST";
+  | "CRAIGSLIST"
+  | "JOBS"
+  | "RIDE"
+  | "ROADSIDE";
 
 export type PartSlot =
   | "spark-plug"

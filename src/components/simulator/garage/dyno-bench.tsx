@@ -15,6 +15,7 @@ export interface DynoBenchProps {
   bike: OwnedBike;
   ensureSynth: () => PulseSynth;
   onStopStandTest?: () => void;
+  onPullComplete?: (peakHp: number) => void;
 }
 
 const SWEEP_DURATION_MS = 2700;
@@ -29,6 +30,7 @@ export function DynoBench({
   bike,
   ensureSynth,
   onStopStandTest,
+  onPullComplete,
 }: DynoBenchProps) {
   const [latestPull, setLatestPull] = useState<DynoResult | null>(null);
   const [baselinePull, setBaselinePull] = useState<DynoResult | null>(null);
@@ -120,6 +122,7 @@ export function DynoBench({
         synth.update(null);
         setIsPulling(false);
         setPullProgress(1);
+        onPullComplete?.(result.peakHp);
         triggerHaptic("success");
       }
     };
