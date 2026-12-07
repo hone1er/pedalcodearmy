@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardList,
+  Flag,
   Flame,
   LogOut,
   MapPin,
@@ -36,6 +37,7 @@ import { getActiveBike, useSimStore } from "@/lib/simulator/store/sim-store";
 import { MopedPreviewSvg } from "./shared/bike-frame-svg";
 import { CareerModal } from "./career/career-modal";
 import { ContractsBoard } from "./contracts/contracts-board";
+import { DragView } from "./drag/drag-view";
 import { GarageView } from "./garage/garage-view";
 import {
   ROUTE_MEDAL_ORDER,
@@ -50,7 +52,7 @@ import { PartsCounter } from "./shop/parts-counter";
 const PHASE_TABS: Array<{
   phase: Extract<
     SimPhase,
-    "GARAGE" | "MAP" | "RUNNER" | "SHOP" | "CRAIGSLIST" | "JOBS"
+    "GARAGE" | "MAP" | "RUNNER" | "DRAG" | "SHOP" | "CRAIGSLIST" | "JOBS"
   >;
   label: string;
   shortLabel: string;
@@ -61,7 +63,7 @@ const PHASE_TABS: Array<{
   {
     phase: "GARAGE",
     label: "Garage",
-    shortLabel: "Garage",
+    shortLabel: "Bay",
     zoneTitle: "GARAGE BAY",
     hotkey: "1",
     icon: Wrench,
@@ -77,25 +79,33 @@ const PHASE_TABS: Array<{
   {
     phase: "RUNNER",
     label: "Street Runner",
-    shortLabel: "Runner",
+    shortLabel: "Run",
     zoneTitle: "OAKLAND STREET RUNNER",
     hotkey: "3",
     icon: Zap,
+  },
+  {
+    phase: "DRAG",
+    label: "Drag Strip",
+    shortLabel: "Drag",
+    zoneTitle: "510 UNDERGROUND DRAG STRIP",
+    hotkey: "4",
+    icon: Flag,
   },
   {
     phase: "SHOP",
     label: "Parts Shop",
     shortLabel: "Parts",
     zoneTitle: "SPEED SHOP COUNTER",
-    hotkey: "4",
+    hotkey: "5",
     icon: ShoppingBag,
   },
   {
     phase: "CRAIGSLIST",
     label: "Craigslist",
-    shortLabel: "Market",
+    shortLabel: "Bikes",
     zoneTitle: "EAST BAY CLASSIFIEDS",
-    hotkey: "5",
+    hotkey: "6",
     icon: Tag,
   },
   {
@@ -103,7 +113,7 @@ const PHASE_TABS: Array<{
     label: "Repair Jobs",
     shortLabel: "Jobs",
     zoneTitle: "CUSTOMER REPAIR JOBS",
-    hotkey: "6",
+    hotkey: "7",
     icon: ClipboardList,
   },
 ];
@@ -479,7 +489,7 @@ export function SimulatorRoot() {
   const switchStation = (
     nextPhase: Extract<
       SimPhase,
-      "GARAGE" | "MAP" | "RUNNER" | "SHOP" | "CRAIGSLIST" | "JOBS"
+      "GARAGE" | "MAP" | "RUNNER" | "DRAG" | "SHOP" | "CRAIGSLIST" | "JOBS"
     >,
   ) => {
     if (nextPhase !== phase) {
@@ -1062,6 +1072,8 @@ export function SimulatorRoot() {
                 initialSlotFilter={shopSlotFilter}
                 onClearSlotFilter={() => setShopSlotFilter(null)}
               />
+            ) : phase === "DRAG" ? (
+              <DragView />
             ) : phase === "JOBS" ? (
               <ContractsBoard />
             ) : (
@@ -1075,7 +1087,7 @@ export function SimulatorRoot() {
       {!hideChrome && (
         <nav
           aria-label="Game modes"
-          className="grid shrink-0 grid-cols-6 border-t border-cream/15 bg-[#141210] pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="grid shrink-0 grid-cols-7 border-t border-cream/15 bg-[#141210] pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {PHASE_TABS.map(({ phase: tabPhase, shortLabel, icon: Icon }) => {
             const active = phase === tabPhase;

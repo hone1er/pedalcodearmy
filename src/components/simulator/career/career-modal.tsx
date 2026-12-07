@@ -42,6 +42,7 @@ const ALL_BADGE_IDS: BadgeId[] = [
   "master-wrench",
   "dyno-queen",
   "fleet-boss",
+  "drag-king",
 ];
 
 export interface CareerModalProps {

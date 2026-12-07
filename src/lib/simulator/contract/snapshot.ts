@@ -197,6 +197,19 @@ export interface SimStoreActions {
   abandonCustomerJob: (this: void) => void;
   recordDynoPeakHp: (this: void, peakHp: number) => void;
   claimDailyChallenge: (this: void) => boolean;
+  recordDragResult: (
+    this: void,
+    result: {
+      rivalId: string;
+      rivalName: string;
+      won: boolean;
+      cashDelta: number;
+      repEarned: number;
+      playerTrapMph: number;
+      playerEtSec: number | null;
+      notes: string[];
+    },
+  ) => void;
 
   // Ride & Runner lifecycle
   startRide: (this: void, routeId: RouteId) => void;

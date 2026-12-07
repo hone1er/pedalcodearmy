@@ -160,6 +160,10 @@ export const BADGES = {
     title: "Moped Hoarder",
     description: "Collected 4 or more mopeds in your East Bay fleet.",
   },
+  "drag-king": {
+    title: "510 Drag King",
+    description: "Defeated all 6 East Bay Underground Drag Strip rivals.",
+  },
 } as const;
 export type BadgeId = keyof typeof BADGES;
 
@@ -1309,6 +1313,51 @@ class SimStoreImpl {
     return true;
   };
 
+  recordDragResult = (result: {
+    rivalId: string;
+    rivalName: string;
+    won: boolean;
+    cashDelta: number;
+    repEarned: number;
+    playerTrapMph: number;
+    playerEtSec: number | null;
+    notes: string[];
+  }): void => {
+    this.ensureInit();
+    const save = this.ui.save;
+    const defeatedRivals = result.won
+      ? [...new Set([...(save.defeatedRivals ?? []), result.rivalId])]
+      : (save.defeatedRivals ?? []);
+    const stats = {
+      ...save.stats,
+      totalRides: save.stats.totalRides + 1,
+    };
+    this.ui = {
+      ...this.ui,
+      save: {
+        ...save,
+        cash: Math.max(0, save.cash + result.cashDelta),
+        rep: save.rep + result.repEarned,
+        defeatedRivals,
+        stats,
+      },
+    };
+    if (result.playerTrapMph >= FULL_SEND_MPH) this.awardBadge("full-send");
+    if (defeatedRivals.length >= 6) this.awardBadge("drag-king");
+    const body = [
+      result.won ? `Beat ${result.rivalName}` : `Lost to ${result.rivalName}`,
+      `Trap ${result.playerTrapMph} mph${result.playerEtSec ? ` (${result.playerEtSec.toFixed(2)}s ET)` : ""}.`,
+      ...result.notes,
+    ].join(" ");
+    this.journal(
+      save.activeBikeId,
+      `Drag Strip: ${result.won ? "Victory" : "Defeat"} vs ${result.rivalName}`,
+      body,
+      result.won ? "fix" : "observation",
+    );
+    this.commit({ persist: true });
+  };
+
   startRide = (routeId: RouteId): void => {
     this.ensureInit();
     const route = getRouteById(routeId);
@@ -1644,6 +1693,7 @@ class SimStoreImpl {
     abandonCustomerJob: this.abandonCustomerJob,
     recordDynoPeakHp: this.recordDynoPeakHp,
     claimDailyChallenge: this.claimDailyChallenge,
+    recordDragResult: this.recordDragResult,
     startRide: this.startRide,
     setRideInput: this.setRideInput,
     swerveRide: this.swerveRide,

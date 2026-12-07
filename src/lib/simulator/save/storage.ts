@@ -111,6 +111,7 @@ export const SaveSchema: z.ZodType<SimSaveState> = z.object({
   completedJobs: z.array(z.string()).optional(),
   activeJobId: z.string().nullable().optional(),
   claimedDailyDate: z.string().nullable().optional(),
+  defeatedRivals: z.array(z.string()).optional(),
   journal: z.array(
     z.object({
       id: z.string(),

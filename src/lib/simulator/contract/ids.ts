@@ -10,6 +10,7 @@ export type SimPhase =
   | "GARAGE"
   | "MAP"
   | "RUNNER"
+  | "DRAG"
   | "SHOP"
   | "CRAIGSLIST"
   | "JOBS"

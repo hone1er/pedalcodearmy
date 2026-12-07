@@ -310,6 +310,7 @@ export interface SimSaveState {
   completedJobs?: string[];
   activeJobId?: string | null;
   claimedDailyDate?: string | null;
+  defeatedRivals?: string[];
   journal: JournalEntry[];
   badges: PlayerBadge[];
   stats: {
