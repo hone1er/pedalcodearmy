@@ -479,6 +479,9 @@ export function RideView() {
       } else if (key === "l" && !e.repeat) {
         e.preventDefault();
         handleToggleListen();
+      } else if (key === "e" && !e.repeat) {
+        e.preventDefault();
+        handleToggleThrottleLock();
       } else if (key === "m" && !e.repeat) {
         e.preventDefault();
         handleToggleMute();
@@ -563,6 +566,7 @@ export function RideView() {
     handleToggleChoke,
     handleToggleListen,
     handleToggleMute,
+    handleToggleThrottleLock,
     resetHeldControls,
     syncControlInput,
     unlockAudio,
@@ -714,9 +718,29 @@ export function RideView() {
     ride.upcomingPotholes?.some((h) => {
       if (h.hit || h.dodged) return false;
       const dist = h.positionM - ride.distanceM;
-      return dist >= 0 && dist <= 28 && Math.abs(activeLanePos - h.lane) < 0.5;
+      return dist >= 0 && dist <= 35 && Math.abs(activeLanePos - h.lane) < 0.5;
     }),
   );
+  const dodgedCount = ride.potholesDodged ?? 0;
+  const coachTip: { text: string; tone: "amber" | "cyan" | "emerald" } | null = (() => {
+    if (seizeUrgent || ride.pedalingHome || swerveHintVisible) return null;
+    if (potholeThreat) {
+      return { text: "POTHOLE AHEAD — SWERVE [A/D]!", tone: "amber" };
+    }
+    if (ride.stalled && !ride.seizedHard && ride.chtC < 55 && !ride.choke) {
+      return { text: "COLD ENGINE — TRY CHOKE [C] + KICK [R]", tone: "amber" };
+    }
+    if (ride.stoplightRedSec > 0 && ride.speedMph < 4) {
+      return { text: "RED LIGHT — LISTEN TO IDLE QUALITY", tone: "emerald" };
+    }
+    if (ride.gradePct >= 6 && ride.speedMph < 22 && ride.stamina >= 15 && ride.engineRunning) {
+      return { text: "STEEP CLIMB — TAP PEDAL [P] TO ASSIST", tone: "cyan" };
+    }
+    if (ride.speedMph >= 26 && !ride.tuck && ride.gradePct <= 3 && ride.engineRunning) {
+      return { text: "HOLD [SPACE] TO AERO TUCK FOR +MPH", tone: "cyan" };
+    }
+    return null;
+  })();
 
   return (
     <div
@@ -852,6 +876,11 @@ export function RideView() {
                 <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-cyan-300">
                   <MapPin className="h-3 w-3 shrink-0" />
                   <span className="truncate">{ride.landmark}</span>
+                </span>
+              )}
+              {dodgedCount > 0 && (
+                <span className="rounded-[2px] border border-emerald-400/50 bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-emerald-300 tabular-nums">
+                  SWERVES: {dodgedCount}
                 </span>
               )}
             </div>
@@ -1156,6 +1185,23 @@ export function RideView() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Live Contextual Rider-Coach Pill */}
+        {coachTip && (
+          <div className="pointer-events-none absolute inset-x-0 top-2.5 z-20 flex justify-center px-3 md:top-3">
+            <div
+              className={`rounded-[2px] border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] shadow-md backdrop-blur-sm md:text-[11px] ${
+                coachTip.tone === "amber"
+                  ? "animate-pulse border-amber bg-[#0D0C0A]/90 text-amber"
+                  : coachTip.tone === "emerald"
+                    ? "border-emerald-400/70 bg-[#0D0C0A]/85 text-emerald-300"
+                    : "border-cyan-400/70 bg-[#0D0C0A]/85 text-cyan-200"
+              }`}
+            >
+              {coachTip.text}
+            </div>
           </div>
         )}
 
@@ -1658,6 +1704,23 @@ export function RideView() {
 
           <button
             type="button"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              handleToggleThrottleLock();
+            }}
+            aria-pressed={touchState.throttleLocked}
+            title="Toggle WOT Cruise Lock [E]"
+            className={`rounded-[2px] border px-2.5 py-2 font-mono text-[11px] font-bold uppercase transition-colors ${
+              touchState.throttleLocked
+                ? "border-amber bg-amber text-[#0D0C0A]"
+                : "border-cream/20 bg-[#0A0908] text-cream/85 hover:border-amber hover:text-amber"
+            }`}
+          >
+            {touchState.throttleLocked ? "WOT: ON [E]" : "WOT Lock [E]"}
+          </button>
+
+          <button
+            type="button"
             onContextMenu={(e) => e.preventDefault()}
             onPointerDown={(e) => handleHoldPointerDown("throttle", e)}
             onPointerUp={(e) => handleHoldPointerRelease("throttle", e)}
@@ -1665,12 +1728,12 @@ export function RideView() {
             onPointerCancel={(e) => handleHoldPointerRelease("throttle", e)}
             onLostPointerCapture={() => setHoldButton("throttle", false)}
             className={`min-w-[132px] touch-none rounded-[2px] border-2 px-4 py-2 font-mono text-xs font-bold uppercase transition-colors ${
-              touchState.throttle || ride.throttle > 0.1
+              touchState.throttle || touchState.throttleLocked || ride.throttle > 0.1
                 ? "border-emerald-400 bg-emerald-500 text-[#0D0C0A]"
                 : "border-amber bg-amber text-[#0D0C0A] hover:bg-amber-bright"
             }`}
           >
-            Gas [W] {Math.round(ride.throttle * 100)}%
+            {touchState.throttleLocked ? "WOT LOCK" : "Gas [W]"} {Math.round(ride.throttle * 100)}%
           </button>
         </div>
       </div>

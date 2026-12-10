@@ -318,8 +318,7 @@ const PRINTED_PARTS: ShopPart[] = [
     description:
       "3D printed left-side replacement cover for Puch Magnum mopeds. Direct fit in durable PETG.",
     price: "$50",
-    image: "/images/products/SideCoverRight.png",
-    imageFlipX: true,
+    image: null,
     includes: [
       "1x 3D printed Puch Magnum left side cover",
       "Durable PETG material",
@@ -334,7 +333,7 @@ const PRINTED_PARTS: ShopPart[] = [
     description:
       "3D printed right-side replacement cover for Puch Magnum mopeds. Direct fit in durable PETG.",
     price: "$50",
-    image: "/images/products/SideCoverRight.png",
+    image: null,
     includes: [
       "1x 3D printed Puch Magnum right side cover",
       "Durable PETG material",
@@ -679,7 +678,7 @@ function mergeCatalog(shopifyProducts: StorefrontProduct[]): ShopPart[] {
       extractStorefrontMedia(matched);
 
     let mergedMedia = part.media ? [...part.media] : undefined;
-    if (model3dSlides.length > 0) {
+    if (model3dSlides.length > 0 && (mergedMedia || part.image)) {
       const baseMedia: CarouselMedia[] =
         mergedMedia ?? (part.image ? [{ type: "image", src: part.image }] : []);
       const existingSrcs = new Set(baseMedia.map((item) => item.src));
@@ -782,7 +781,13 @@ function mergeCatalog(shopifyProducts: StorefrontProduct[]): ShopPart[] {
 
     return {
       ...part,
-      media: mergedMedia,
+      image: part.image ?? primaryImage,
+      media:
+        mergedMedia && mergedMedia.length > 0
+          ? mergedMedia
+          : shopifyMedia.length > 0
+            ? shopifyMedia
+            : undefined,
       anchorId,
     };
   });

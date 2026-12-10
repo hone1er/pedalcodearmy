@@ -327,9 +327,9 @@ export function RunnerView() {
     setMode("playing");
   }, [dismissRunnerSummary, ensureAudio, save, setRunnerPlaying]);
 
-  // Instant Rematch keyboard shortcut (R or Enter) on post-run summary screen
+  // Instant Launch / Rematch keyboard shortcut in Lobby (Space/Enter to launch, R/Enter on summary)
   useEffect(() => {
-    if (mode !== "lobby" || !lastRunnerSummary) return;
+    if (mode !== "lobby") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const target = e.target as HTMLElement | null;
@@ -338,11 +338,17 @@ export function RunnerView() {
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT" ||
+          target.tagName === "BUTTON" ||
           target.isContentEditable)
       ) {
         return;
       }
-      if (e.key.toLowerCase() === "r" || e.key === "Enter") {
+      if (lastRunnerSummary) {
+        if (e.key.toLowerCase() === "r" || e.key === "Enter") {
+          e.preventDefault();
+          startRun();
+        }
+      } else if (e.code === "Space" || e.key === "Enter") {
         e.preventDefault();
         startRun();
       }
@@ -857,9 +863,23 @@ export function RunnerView() {
               </div>
             </div>
 
-            <div className="min-w-[78px] border-l border-cream/15 pl-3">
+            <div
+              className={`min-w-[84px] border-l border-cream/15 pl-3 ${
+                hud.comboMultiplier >= 3
+                  ? "drop-shadow-[0_0_8px_rgba(245,158,11,0.55)]"
+                  : ""
+              }`}
+            >
               <div className="flex items-center justify-between font-mono text-[9px] font-bold uppercase">
-                <span className="text-ink-muted-dark">Combo</span>
+                <span
+                  className={
+                    hud.comboMultiplier >= 3
+                      ? "text-amber"
+                      : "text-ink-muted-dark"
+                  }
+                >
+                  {hud.comboMultiplier >= 3 ? "ON FIRE" : "Combo"}
+                </span>
                 <span
                   className={
                     hud.comboMultiplier >= 3
@@ -874,7 +894,9 @@ export function RunnerView() {
               </div>
               <div className="mt-1 h-1.5 w-full overflow-hidden rounded-[1px] bg-cream/15">
                 <div
-                  className="h-full bg-amber transition-all duration-75"
+                  className={`h-full transition-all duration-75 ${
+                    hud.comboMultiplier >= 3 ? "bg-orange-400" : "bg-amber"
+                  }`}
                   style={{ width: `${hud.comboPct}%` }}
                 />
               </div>
@@ -1409,14 +1431,25 @@ export function RunnerView() {
               inputRef.current.wheelieHeld = false;
               setPadState((s) => ({ ...s, wheelie: false }));
             }}
-            className={`col-span-4 flex min-h-[62px] touch-none flex-col items-center justify-center rounded-[2px] border-2 px-2 py-2 font-mono text-xs font-bold uppercase ${
-              padState.wheelie
+            className={`relative col-span-4 flex min-h-[62px] touch-none flex-col items-center justify-center overflow-hidden rounded-[2px] border-2 px-2 py-2 font-mono text-xs font-bold uppercase ${
+              hud.isWheelieBalancing || padState.wheelie
                 ? "border-emerald-400 bg-emerald-400 text-[#0D0C0A]"
                 : "border-amber bg-amber text-[#0D0C0A]"
             }`}
           >
-            <span className="leading-none">WHEELIE</span>
-            <span className="mt-1 text-[9px] opacity-80">TAP / HOLD</span>
+            {hud.isWheeling && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 bg-black/20 transition-all duration-75"
+                style={{ width: `${Math.round(hud.wheelieBalancePct)}%` }}
+              />
+            )}
+            <span className="relative z-10 leading-none">
+              {hud.isWheelieBalancing ? "BALANCE +PTS" : "WHEELIE"}
+            </span>
+            <span className="relative z-10 mt-1 text-[9px] opacity-80">
+              {hud.isWheeling ? "HOLDING" : "TAP / HOLD"}
+            </span>
           </button>
         </div>
 
@@ -1525,9 +1558,22 @@ export function RunnerView() {
               onLostPointerCapture={() => {
                 inputRef.current.wheelieHeld = false;
               }}
-              className="touch-none rounded-[2px] border-2 border-amber bg-amber px-4 py-2 font-mono text-xs font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright active:translate-y-0.5"
+              className={`relative overflow-hidden touch-none rounded-[2px] border-2 px-4 py-2 font-mono text-xs font-bold uppercase text-[#0D0C0A] active:translate-y-0.5 ${
+                hud.isWheelieBalancing
+                  ? "border-emerald-400 bg-emerald-400"
+                  : "border-amber bg-amber hover:bg-amber-bright"
+              }`}
             >
-              WHEELIE [SPACE]
+              {hud.isWheeling && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-0 bg-black/20 transition-all duration-75"
+                  style={{ width: `${Math.round(hud.wheelieBalancePct)}%` }}
+                />
+              )}
+              <span className="relative z-10">
+                {hud.isWheelieBalancing ? "BALANCE +PTS [SPACE]" : "WHEELIE [SPACE]"}
+              </span>
             </button>
           </div>
         </div>
@@ -1932,7 +1978,7 @@ export function RunnerView() {
               className="inline-flex flex-1 items-center justify-center gap-2.5 rounded-[2px] border-2 border-amber bg-amber px-6 py-3.5 font-mono text-sm font-bold uppercase tracking-[0.16em] text-[#0D0C0A] transition-colors hover:bg-amber-bright"
             >
               <Play className="h-4 w-4 fill-current" />
-              Send It — Start Run
+              Send It — Start Run [SPACE]
             </button>
             <button
               type="button"

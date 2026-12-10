@@ -1957,6 +1957,36 @@ export class RunnerRenderer {
 
     ctx.restore(); // end bike transform
 
+    // Diegetic Wheelie Balance Bar right above the rider while holding/popping a wheelie
+    if (state.isWheeling && state.wheelieBalanceMaxSec > 0 && !state.dying) {
+      const remFrac = clamp(
+        1 - state.wheelieBalanceSec / state.wheelieBalanceMaxSec,
+        0,
+        1,
+      );
+      const isBalancing = state.wheelieBalanceSec > 0 && remFrac > 0;
+      const barW = 54;
+      const barH = 6;
+      const barY = -74 - wheelieLift * 0.4;
+      ctx.save();
+      ctx.fillStyle = "#09090B";
+      ctx.strokeStyle = isBalancing ? "#34D399" : "#FFD700";
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(-barW / 2, barY, barW, barH);
+      ctx.strokeRect(-barW / 2, barY, barW, barH);
+      ctx.fillStyle = remFrac < 0.25 ? "#F97316" : isBalancing ? "#34D399" : "#FFD700";
+      ctx.fillRect(-barW / 2 + 1, barY + 1, (barW - 2) * remFrac, barH - 2);
+      if (isBalancing) {
+        ctx.font = `900 8px ${this.fontRusso}`;
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#09090B";
+        ctx.fillText("BALANCE +PTS", 1, barY - 3);
+        ctx.fillStyle = "#34D399";
+        ctx.fillText("BALANCE +PTS", 0, barY - 4);
+      }
+      ctx.restore();
+    }
+
     // Tumbling rider during crashed wipeout beat (reusing shared rider figure)
     if (isCrashed) {
       const arcX = tumbleT * 74;

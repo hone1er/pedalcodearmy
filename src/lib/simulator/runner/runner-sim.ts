@@ -411,6 +411,8 @@ export interface RunnerHudSnapshot {
   turboSec: number;
   magnetSec: number;
   isWheeling: boolean;
+  isWheelieBalancing: boolean;
+  wheelieBalancePct: number;
   engineRunning: boolean;
   rpm: number;
   maxRpm: number;
@@ -812,8 +814,12 @@ function updateWheelie(s: RunnerState, held: boolean, dt: number, out: RunnerEve
   const progress = 1 - s.wheelieTimerSec / dur;
   const atApex = progress >= 0.5;
   if (held && atApex && s.wheelieBalanceSec < s.wheelieBalanceMaxSec) {
-    // Balance point: hold the nose up (gentle wobble), timer paused.
+    // Balance point: hold the nose up (gentle wobble), timer paused & earn style points!
     s.wheelieBalanceSec += dt;
+    s.score += 45 * s.comboMultiplier * dt;
+    if (s.comboCount > 0) {
+      s.comboTimerSec = Math.max(s.comboTimerSec, 1.5);
+    }
     s.wheelieHeightFrac = 0.94 + 0.06 * Math.cos(s.wheelieBalanceSec * 9);
     if (s.wheelieBalanceSec >= s.wheelieBalanceMaxSec) {
       addPopup(s, "NOSE DROPS!", "orange", { key: "wheelie-drop", cooldownSec: 6, ttlMs: 1000 });
@@ -1615,6 +1621,14 @@ export function buildRunnerHudSnapshot(s: RunnerState): RunnerHudSnapshot {
     turboSec: s.turboSec,
     magnetSec: s.magnetSec,
     isWheeling: s.isWheeling,
+    isWheelieBalancing:
+      s.isWheeling &&
+      s.wheelieBalanceSec > 0 &&
+      s.wheelieBalanceSec < s.wheelieBalanceMaxSec,
+    wheelieBalancePct:
+      s.isWheeling && s.wheelieBalanceMaxSec > 0
+        ? clamp((1 - s.wheelieBalanceSec / s.wheelieBalanceMaxSec) * 100, 0, 100)
+        : 0,
     engineRunning: eng.running,
     rpm: eng.rpm,
     maxRpm: s.profile.maxRpm,

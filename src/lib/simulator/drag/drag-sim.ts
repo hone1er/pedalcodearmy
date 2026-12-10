@@ -83,6 +83,10 @@ export interface DragState {
   playerSixtyFootSec: number | null;
   playerFinishSec: number | null;
   perfectLaunch: boolean;
+  clutchDumpLaunch: boolean;
+  playerLaunchWheelieSec: number;
+  cameraShakeSec: number;
+  stagingRevZone: "low" | "sweet" | "hot";
   playerTuck: boolean;
   playerPedalPulseSec: number;
   playerStamina: number;
@@ -155,6 +159,10 @@ export function createDragState(
     playerSixtyFootSec: null,
     playerFinishSec: null,
     perfectLaunch: false,
+    clutchDumpLaunch: false,
+    playerLaunchWheelieSec: 0,
+    cameraShakeSec: 0,
+    stagingRevZone: "low",
     playerTuck: false,
     playerPedalPulseSec: 0,
     playerStamina: 100,
@@ -166,7 +174,7 @@ export function createDragState(
 
     hasTach: opts.hasTach,
     hasChtGauge: opts.hasChtGauge,
-    bannerText: "STAGE AT THE TREE — HOLD THROTTLE ON GREEN!",
+    bannerText: "WAIT FOR GREEN — OR HOLD [Q] CLUTCH + [SPACE] TO REV",
     bannerTone: "gold",
     bannerTtlSec: 2.2,
     notes: [],
@@ -199,11 +207,17 @@ export function stepDragRace(
     if (s.bannerTtlSec === 0) s.bannerText = null;
   }
 
+  s.playerLaunchWheelieSec = Math.max(0, s.playerLaunchWheelieSec - dt);
+  s.cameraShakeSec = Math.max(0, s.cameraShakeSec - dt);
+
   s.playerTuck = input.tuck;
   s.playerPedalPulseSec = Math.max(0, s.playerPedalPulseSec - dt);
   if (input.pedalPulse && s.phase === "racing" && s.playerStamina >= 12) {
     s.playerPedalPulseSec = 0.24;
     s.playerStamina = Math.max(0, s.playerStamina - 16);
+    if (s.playerSpeedMps < 10) {
+      s.playerLaunchWheelieSec = Math.max(s.playerLaunchWheelieSec, 0.16);
+    }
   } else {
     s.playerStamina = Math.min(100, s.playerStamina + dt * 14);
   }
@@ -229,6 +243,17 @@ export function stepDragRace(
       treeTick = "amber";
     }
 
+    // Early warning on Amber 1 if throttling without clutch
+    if (
+      s.phase === "staging" &&
+      s.treeStage === 1 &&
+      input.throttle >= 0.9 &&
+      !input.clutch &&
+      s.playerEngine.running
+    ) {
+      setBanner(s, "HOLD [Q] CLUTCH TO REV — OR EASE GAS UNTIL GREEN!", "gold", 0.9);
+    }
+
     // Rev on the brake/clutch while staged — launching full WOT before GREEN (without clutch) red-lights!
     if (
       s.phase === "staging" &&
@@ -242,19 +267,20 @@ export function stepDragRace(
       s.phase = "finished";
       s.outcome = "foul";
       s.finished = true;
+      s.cameraShakeSec = 0.35;
       treeTick = "foul";
       setBanner(s, "RED LIGHT FOUL! JUMPED THE TREE!", "red", 4);
       s.notes.push("Jumped the Christmas tree before green — instant red-light foul.");
       return { events, treeTick };
     }
 
-    // Step both engines idling / staging revs on the line (clutch held)
+    // Step both engines idling / staging revs on the line (clutch held lets player rev into sweet spot)
     stepEngine(
       s.playerEngine,
       s.playerProfile,
       s.playerBike.tuning,
       {
-        throttle: input.throttle * 0.55,
+        throttle: input.clutch ? input.throttle * 0.92 : input.throttle * 0.55,
         choke: false,
         clutch: true,
         killSwitch: false,
@@ -265,6 +291,9 @@ export function stepDragRace(
       s.rng,
       events,
     );
+    const revFrac = s.playerEngine.rpm / Math.max(1, s.playerProfile.maxRpm);
+    s.stagingRevZone = revFrac >= 0.78 ? "hot" : revFrac >= 0.48 ? "sweet" : "low";
+
     stepEngine(
       s.rivalEngine,
       s.rivalProfile,
@@ -287,10 +316,26 @@ export function stepDragRace(
     s.playerReactionSec = Math.round(s.raceClockSec * 1000) / 1000;
     if (s.playerReactionSec <= 0.22 && s.playerEngine.running) {
       s.perfectLaunch = true;
-      // Crisp holeshot launch impulse!
-      s.playerSpeedMps = Math.max(s.playerSpeedMps, 4.6);
-      setBanner(s, `HOLESHOT! ${s.playerReactionSec.toFixed(2)}s REACTION!`, "gold", 1.5);
-      s.notes.push(`Nailed a ${s.playerReactionSec.toFixed(2)}s holeshot off the green light!`);
+      if (s.stagingRevZone === "sweet") {
+        s.clutchDumpLaunch = true;
+        s.playerSpeedMps = Math.max(s.playerSpeedMps, 5.4);
+        s.playerLaunchWheelieSec = 0.65;
+        s.cameraShakeSec = 0.25;
+        setBanner(s, `CLUTCH-DUMP HOLESHOT! ${s.playerReactionSec.toFixed(2)}s!`, "gold", 1.7);
+        s.notes.push(`Dumped the clutch in the powerband (${s.playerReactionSec.toFixed(2)}s R/T)!`);
+      } else {
+        s.playerSpeedMps = Math.max(s.playerSpeedMps, 4.6);
+        s.playerLaunchWheelieSec = 0.42;
+        s.cameraShakeSec = 0.16;
+        setBanner(s, `HOLESHOT! ${s.playerReactionSec.toFixed(2)}s REACTION!`, "gold", 1.5);
+        s.notes.push(`Nailed a ${s.playerReactionSec.toFixed(2)}s holeshot off the green light!`);
+      }
+    } else if (s.stagingRevZone === "sweet" && s.playerEngine.running) {
+      s.clutchDumpLaunch = true;
+      s.playerSpeedMps = Math.max(s.playerSpeedMps, 3.2);
+      s.playerLaunchWheelieSec = 0.26;
+      s.cameraShakeSec = 0.12;
+      setBanner(s, "CLEAN CLUTCH DUMP!", "cyan", 1.2);
     }
   }
 

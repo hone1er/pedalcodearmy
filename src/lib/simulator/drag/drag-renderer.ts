@@ -111,6 +111,12 @@ export class DragRenderer {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
+    // Subtle camera shake on holeshot launch or red-light foul
+    if (state.cameraShakeSec > 0) {
+      const mag = Math.min(6, state.cameraShakeSec * 22);
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
+
     // 1. Midnight Port of Oakland Sky
     const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
     sky.addColorStop(0, "#020617");
@@ -264,9 +270,15 @@ export class DragRenderer {
       ctx.restore();
     }
 
-    // 6. Player Bike (Bottom Lane) — shared Tuning Rides renderer
+    // 6. Player Bike (Bottom Lane) — shared Tuning Rides renderer with launch wheelie lift
     ctx.save();
     ctx.translate(playerScreenX, playerLaneY + 8);
+    if (state.playerLaunchWheelieSec > 0) {
+      const lift = Math.min(1, state.playerLaunchWheelieSec / 0.35);
+      ctx.translate(-14, 0);
+      ctx.rotate(-0.26 * lift);
+      ctx.translate(14, 0);
+    }
     drawSharedMopedCanvas(ctx, {
       make: state.playerBike.make,
       colorHex: state.playerBike.colorHex,

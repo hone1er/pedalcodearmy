@@ -52,6 +52,8 @@ interface DragHud {
   hasTach: boolean;
   hasChtGauge: boolean;
   stamina: number;
+  stagingRevZone: DragState["stagingRevZone"];
+  clutchDumpLaunch: boolean;
   seizeActive: boolean;
   seizeClutchWindowMs: number;
   engineRunning: boolean;
@@ -72,6 +74,8 @@ function makeHud(s: DragState): DragHud {
     hasTach: s.hasTach,
     hasChtGauge: s.hasChtGauge,
     stamina: s.playerStamina,
+    stagingRevZone: s.stagingRevZone,
+    clutchDumpLaunch: s.clutchDumpLaunch,
     seizeActive: s.playerEngine.seizeActive,
     seizeClutchWindowMs: s.playerEngine.seizeActive
       ? Math.max(0, s.playerEngine.seizeWindowMs)
@@ -290,10 +294,28 @@ export function DragView() {
     };
   }, [activeRival, ensureAudio, result]);
 
+  // Instant keyboard rematch [R] or [Enter] on Time Slip
+  useEffect(() => {
+    if (!activeRival || !result) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if ((e.code === "KeyR" || e.code === "Enter") && save.cash >= activeRival.wagerCash) {
+        e.preventDefault();
+        startRaceWithRival(activeRival);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeRival, result, save.cash, startRaceWithRival]);
+
   // ── LIVE DRAG STRIP VIEW ────────────────────────────────────────────────
   if (activeRival && hud) {
     const gapM = hud.playerX - hud.rivalX;
-    const progressPct = Math.min(100, Math.round((hud.playerX / DRAG_STRIP_LENGTH_M) * 100));
+    const progressPct = Math.min(100, (hud.playerX / DRAG_STRIP_LENGTH_M) * 100);
+    const rivalProgressPct = Math.min(100, (hud.rivalX / DRAG_STRIP_LENGTH_M) * 100);
+    const revPct = Math.min(100, Math.max(0, (hud.rpm / Math.max(1, hud.maxRpm)) * 100));
+    const pedalUseful = hud.phase === "racing" && hud.speedMph < 24 && hud.stamina >= 12;
+    const tuckUseful = hud.phase === "racing" && hud.speedMph >= 20 && !pad.tuck;
     const seizePct = Math.min(
       100,
       Math.max(0, (hud.seizeClutchWindowMs / SEIZE_CLUTCH_WINDOW_MS) * 100),
@@ -369,18 +391,98 @@ export function DragView() {
         >
           <canvas ref={canvasRef} className="block h-full w-full" />
 
-          {/* Progress strip */}
-          <div className="pointer-events-none absolute inset-x-3 top-2.5 z-20 flex items-center gap-2">
-            <span className="font-mono text-[10px] font-bold uppercase text-cream/80 tabular-nums">
+          {/* Dual-Dot 1/4-Mile Mini-Map */}
+          <div className="pointer-events-none absolute inset-x-3 top-2.5 z-20 flex items-center gap-2.5">
+            <span className="font-mono text-[10px] font-bold uppercase text-cream/85 tabular-nums">
               {Math.round(hud.playerX)}m / {DRAG_STRIP_LENGTH_M}m
             </span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-[1px] bg-black/70">
+            <div className="relative h-3 flex-1 rounded-[1px] border border-cream/15 bg-black/75">
+              {/* 60ft & 1/8mi tick markers */}
+              <div className="absolute inset-y-0 left-[4.6%] w-px bg-cream/25" />
+              <div className="absolute inset-y-0 left-1/2 w-px bg-cyan-400/35" />
+              {/* Rival progress dot */}
               <div
-                className="h-full bg-amber transition-all duration-75"
+                className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]"
+                style={{ left: `${rivalProgressPct}%` }}
+              />
+              {/* Player progress bar + dot */}
+              <div
+                className="h-full bg-amber/30"
                 style={{ width: `${progressPct}%` }}
               />
+              <div
+                className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#0D0C0A] bg-amber shadow-[0_0_8px_#f59e0b]"
+                style={{ left: `${progressPct}%` }}
+              />
             </div>
+            <span className="hidden font-mono text-[9px] font-bold uppercase tracking-wider text-cream/65 sm:inline">
+              <span className="text-amber">● YOU</span> · <span className="text-cyan-300">● RIVAL</span>
+            </span>
           </div>
+
+          {/* Diegetic Staging Tree Overlay during countdown */}
+          {hud.phase === "staging" && !result && (
+            <div className="pointer-events-none absolute right-3 top-9 z-20 w-44 rounded-[2px] border border-cream/20 bg-[#0A0908]/90 p-2.5 backdrop-blur-sm">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-cream/70">
+                  TREE
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {[1, 2, 3].map((idx) => (
+                    <span
+                      key={idx}
+                      className={`h-3 w-3 rounded-full border border-black ${
+                        hud.treeStage >= idx && hud.treeStage !== -1
+                          ? "bg-amber shadow-[0_0_10px_#f59e0b]"
+                          : "bg-zinc-800"
+                      }`}
+                    />
+                  ))}
+                  <span
+                    className={`h-3.5 w-3.5 rounded-full border border-black ${
+                      hud.treeStage === 4
+                        ? "bg-emerald-400 shadow-[0_0_12px_#34d399]"
+                        : "bg-zinc-800"
+                    }`}
+                  />
+                </div>
+              </div>
+              <div className="mt-2">
+                <div className="flex items-center justify-between font-mono text-[9px] font-bold uppercase">
+                  <span className="text-cream/70">LAUNCH REV</span>
+                  <span
+                    className={
+                      hud.stagingRevZone === "sweet"
+                        ? "text-emerald-400"
+                        : hud.stagingRevZone === "hot"
+                          ? "text-red-400"
+                          : "text-amber"
+                    }
+                  >
+                    {hud.stagingRevZone === "sweet"
+                      ? "SWEET SPOT"
+                      : hud.stagingRevZone === "hot"
+                        ? "TOO HOT"
+                        : "HOLD [Q]+[SPC]"}
+                  </span>
+                </div>
+                <div className="relative mt-1 h-2 w-full overflow-hidden rounded-[1px] bg-zinc-900">
+                  {/* Sweet-spot band 48%..78% */}
+                  <div className="absolute inset-y-0 left-[48%] w-[30%] bg-emerald-500/25" />
+                  <div
+                    className={`h-full transition-all duration-75 ${
+                      hud.stagingRevZone === "sweet"
+                        ? "bg-emerald-400"
+                        : hud.stagingRevZone === "hot"
+                          ? "bg-red-500"
+                          : "bg-amber"
+                    }`}
+                    style={{ width: `${revPct}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Floating Race Banner */}
           {hud.bannerText && !result && (
@@ -477,17 +579,27 @@ export function DragView() {
                     </span>
                   </div>
                   <div className="rounded-[2px] border border-cream/10 bg-[#0A0908] p-2">
-                    <span className="block text-[9px] uppercase text-ink-muted-dark">1/4 ET</span>
+                    <span className="block text-[9px] uppercase text-ink-muted-dark">YOUR ET</span>
                     <span className="font-bold text-cyan-300">
                       {result.playerEtSec !== null ? `${result.playerEtSec.toFixed(2)}s` : "DNF"}
                     </span>
                   </div>
                   <div className="rounded-[2px] border border-cream/10 bg-[#0A0908] p-2">
-                    <span className="block text-[9px] uppercase text-ink-muted-dark">TRAP</span>
+                    <span className="block text-[9px] uppercase text-ink-muted-dark">YOUR TRAP</span>
                     <span className="font-bold text-emerald-400">
                       {result.playerTrapMph} MPH
                     </span>
                   </div>
+                </div>
+
+                {/* Head-to-Head Rival Comparison */}
+                <div className="mt-2 flex items-center justify-between rounded-[2px] border border-cyan-500/25 bg-[#0A0908] px-3 py-1.5 font-mono text-[11px] tabular-nums">
+                  <span className="text-ink-muted-dark">
+                    {activeRival.name.toUpperCase()}:
+                  </span>
+                  <span className="text-cyan-300">
+                    ET {result.rivalEtSec !== null ? `${result.rivalEtSec.toFixed(2)}s` : "—"} · TRAP {result.rivalTrapMph} MPH
+                  </span>
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -498,7 +610,7 @@ export function DragView() {
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[2px] border-2 border-amber bg-amber py-2 font-mono text-xs font-bold uppercase text-[#0D0C0A] hover:bg-amber-bright disabled:opacity-40"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    Rematch (${activeRival.wagerCash})
+                    Rematch (${activeRival.wagerCash}) [R]
                   </button>
                   <button
                     type="button"
@@ -572,13 +684,18 @@ export function DragView() {
               inputRef.current.tuck = false;
               setPad((p) => ({ ...p, tuck: false }));
             }}
-            className={`min-h-[48px] touch-none rounded-[2px] border px-3 py-2 font-mono text-xs font-bold uppercase ${
+            className={`min-h-[48px] touch-none rounded-[2px] border px-3 py-2 font-mono text-xs font-bold uppercase transition-colors ${
               pad.tuck
                 ? "border-cyan-400 bg-cyan-400 text-[#0D0C0A]"
-                : "border-cream/20 bg-[#0A0908] text-cream"
+                : tuckUseful
+                  ? "border-cyan-400 bg-cyan-950/70 text-cyan-200 shadow-[0_0_12px_rgba(34,211,238,0.28)]"
+                  : "border-cream/20 bg-[#0A0908] text-cream"
             }`}
           >
-            AERO TUCK [T]
+            <span>AERO TUCK [T]</span>
+            {tuckUseful && (
+              <span className="block text-[9px] text-cyan-300">TUCK NOW</span>
+            )}
           </button>
 
           <button
@@ -588,9 +705,20 @@ export function DragView() {
               ensureAudio();
               inputRef.current.pedalPulse = true;
             }}
-            className="min-h-[48px] touch-none rounded-[2px] border border-cream/20 bg-[#0A0908] px-3 py-2 font-mono text-xs font-bold uppercase text-amber active:bg-amber/20"
+            className={`relative min-h-[48px] touch-none overflow-hidden rounded-[2px] border px-3 py-2 font-mono text-xs font-bold uppercase active:bg-amber/20 ${
+              pedalUseful
+                ? "border-amber bg-amber/15 text-amber shadow-[0_0_12px_rgba(245,158,11,0.25)]"
+                : "border-cream/20 bg-[#0A0908] text-amber/75"
+            }`}
           >
-            PEDAL LAUNCH [P]
+            <div
+              className="pointer-events-none absolute inset-y-0 left-0 bg-amber/15 transition-all duration-100"
+              style={{ width: `${Math.round(hud.stamina)}%` }}
+            />
+            <span className="relative z-10">PEDAL LAUNCH [P]</span>
+            {pedalUseful && (
+              <span className="relative z-10 block text-[9px] text-cream/85">TAP OFF LINE</span>
+            )}
           </button>
 
           <button
@@ -619,10 +747,15 @@ export function DragView() {
                 ? "animate-pulse border-red-400 bg-red-600 text-white"
                 : pad.clutch
                   ? "border-orange-400 bg-orange-500 text-[#0D0C0A]"
-                  : "border-cyan-500/50 bg-cyan-950/40 text-cyan-200"
+                  : hud.phase === "staging"
+                    ? "border-emerald-400/70 bg-emerald-950/40 text-emerald-200"
+                    : "border-cyan-500/50 bg-cyan-950/40 text-cyan-200"
             }`}
           >
-            CLUTCH [Q]
+            <span>CLUTCH [Q]</span>
+            {hud.phase === "staging" && !pad.clutch && (
+              <span className="block text-[9px] text-emerald-300">HOLD+GAS TO REV</span>
+            )}
           </button>
         </div>
       </div>
