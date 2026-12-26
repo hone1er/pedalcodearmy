@@ -1,0 +1,10 @@
+{
+  "name": "PREMIX",
+  "short_name": "PREMIX",
+  "description": "A side-on open-world moped game.",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1a1322",
+  "theme_color": "#1a1322",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
