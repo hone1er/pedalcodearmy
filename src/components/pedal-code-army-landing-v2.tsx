@@ -254,6 +254,47 @@ export default function PedalCodeArmyLanding() {
               </Link>
             ))}
           </div>
+
+          {/* PREMIX is a page of its own, outside the app, so it gets a plain link. */}
+          <a
+            href="/premix"
+            className="group mt-4 grid overflow-hidden rounded-[3px] border border-cream/20 bg-graphite transition-colors duration-150 hover:border-amber lg:grid-cols-2"
+          >
+            <div className="relative aspect-[40/21] border-b border-cream/20 lg:border-b-0 lg:border-r">
+              <Image
+                src="/images/premix.png"
+                alt="PREMIX title screen: a rusty orange moped in a garage doorway, port cranes at sunset behind it and a grey dog beside it"
+                fill
+                sizes="(max-width: 1024px) 100vw, 552px"
+                className="object-cover"
+              />
+            </div>
+            <div className="flex flex-col justify-between p-6 sm:p-8">
+              <div>
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="spec-label text-amber">
+                    New in the Arcade
+                  </span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted-dark">
+                    Keyboard or Gamepad
+                  </span>
+                </div>
+                <h3 className="font-display text-4xl font-extrabold uppercase tracking-wide text-cream sm:text-5xl">
+                  Premix
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-ink-muted-dark sm:text-base">
+                  An open-world moped game set around the Bay. Run pizzas, fix
+                  up a Craigslist find, learn to wheelie, and when your bike
+                  gets stolen, go find who took it. Plays in your browser, on a
+                  computer.
+                </p>
+              </div>
+              <div className="mt-6 flex items-center justify-between border-t border-cream/10 pt-4 font-mono text-xs font-bold uppercase tracking-wider text-amber">
+                <span>Go Ride</span>
+                <ArrowUpRight className="h-4 w-4 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </div>
+            </div>
+          </a>
         </div>
       </section>
 
