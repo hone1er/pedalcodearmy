@@ -6,6 +6,8 @@ const DIRECTORY_LINKS = [
   { href: "/shop", label: "Speed Shop" },
   { href: "/members", label: "The Dudes" },
   { href: "/game", label: "Arcade · Ran When Parked" },
+  // A page of its own, outside the app, so it gets a plain link.
+  { href: "/premix", label: "Arcade · PREMIX", plain: true },
   { href: "/privacy", label: "Privacy Policy" },
 ];
 
@@ -60,16 +62,19 @@ export function SiteFooter() {
           <div className="md:col-span-3">
             <p className="spec-label mb-3 text-ink-muted-dark">Directory</p>
             <ul className="space-y-2.5">
-              {DIRECTORY_LINKS.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="font-mono text-xs text-cream/85 transition-colors duration-150 hover:text-amber"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
+              {DIRECTORY_LINKS.map((link) => {
+                const Anchor = link.plain ? "a" : Link;
+                return (
+                  <li key={link.href}>
+                    <Anchor
+                      href={link.href}
+                      className="font-mono text-xs text-cream/85 transition-colors duration-150 hover:text-amber"
+                    >
+                      {link.label}
+                    </Anchor>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 

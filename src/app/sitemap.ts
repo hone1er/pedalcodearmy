@@ -6,7 +6,7 @@ const BASE_URL = "https://pedalcodearmy.com";
  * Stable "last content update" date. Bump this when site content meaningfully changes
  * instead of using `new Date()`, which would report every page as modified on every request.
  */
-const LAST_MODIFIED = new Date("2026-11-24T00:00:00.000Z");
+const LAST_MODIFIED = new Date("2026-12-25T00:00:00.000Z");
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
@@ -20,6 +20,7 @@ const ROUTES: Array<{
   { path: "/stable", changeFrequency: "monthly", priority: 0.8 },
   { path: "/members", changeFrequency: "monthly", priority: 0.6 },
   { path: "/game", changeFrequency: "monthly", priority: 0.7 },
+  { path: "/premix", changeFrequency: "monthly", priority: 0.7 },
   { path: "/privacy", changeFrequency: "yearly", priority: 0.3 },
 ];
 

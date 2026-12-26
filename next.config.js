@@ -92,6 +92,16 @@ const config = {
         source: "/:path*",
         headers: securityHeaders,
       },
+      {
+        // PREMIX: these files get a new name whenever they change, so browsers may keep them.
+        source: "/premix/assets/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
     ];
   },
 };

@@ -2,7 +2,7 @@ import { type Metadata } from "next";
 import Link from "next/link";
 
 const CONTACT_EMAIL = "pedalcodearmy@gmail.com";
-const LAST_UPDATED = "November 24, 2026";
+const LAST_UPDATED = "December 25, 2026";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -49,6 +49,13 @@ const STORAGE_ITEMS: StorageItem[] = [
       "Keeps your cart items when the Shopify store isn't connected, so the cart survives page reloads.",
     lifetime:
       "Until you empty your cart or clear site data (local storage); until you close the tab (session storage)",
+  },
+  {
+    name: "premix.*",
+    where: "Local storage, only if you play PREMIX",
+    purpose:
+      "Your saved game, settings and in-game photos in PREMIX. They stay in your browser and are never sent to us.",
+    lifetime: "Until you clear site data",
   },
 ];
 
@@ -107,7 +114,7 @@ export default function PrivacyPage() {
         <Section id="short-version" title="The Short Version">
           <ul className="list-disc space-y-2 pl-5 font-semibold">
             <li>No advertising trackers, no third-party analytics pixels, no data selling. Ever.</li>
-            <li>Cookies and local storage are used only to run the site: your cart and your cookie choice.</li>
+            <li>Cookies and local storage are used only to run the site: your cart, your cookie choice and your saved game.</li>
             <li>
               If you join a waitlist or request a custom order, we keep your name, email and order
               details so we can follow up.
@@ -161,7 +168,7 @@ export default function PrivacyPage() {
           </div>
           <p>
             You can clear these at any time from your browser settings. Clearing them empties your
-            cart and brings back the cookie notice — nothing else breaks.
+            cart, erases your saved game and brings back the cookie notice — nothing else breaks.
           </p>
         </Section>
 
