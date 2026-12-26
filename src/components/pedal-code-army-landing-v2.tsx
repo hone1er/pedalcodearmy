@@ -276,7 +276,7 @@ export default function PedalCodeArmyLanding() {
                     New in the Arcade
                   </span>
                   <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted-dark">
-                    Keyboard or Gamepad
+                    Phone or Computer
                   </span>
                 </div>
                 <h3 className="font-display text-4xl font-extrabold uppercase tracking-wide text-cream sm:text-5xl">
@@ -286,7 +286,7 @@ export default function PedalCodeArmyLanding() {
                   An open-world moped game set around the Bay. Run pizzas, fix
                   up a Craigslist find, learn to wheelie, and when your bike
                   gets stolen, go find who took it. Plays in your browser, on a
-                  computer.
+                  phone or a computer.
                 </p>
               </div>
               <div className="mt-6 flex items-center justify-between border-t border-cream/10 pt-4 font-mono text-xs font-bold uppercase tracking-wider text-amber">
