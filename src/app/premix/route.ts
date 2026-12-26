@@ -4,12 +4,13 @@ import { join } from "node:path";
 /**
  * PREMIX, the open-world moped game, at /premix.
  *
- * `public/premix` is the game exactly as its own repo builds it (https://github.com/hone1er/premix), so
- * don't edit it here. This page is the game's index.html plus what only this site knows: where the files
+ * `public/games/premix` is the game exactly as its own repo builds it (https://github.com/hone1er/premix),
+ * so don't edit it here. This page is the game's index.html plus what only this site knows: where the files
  * are, the picture for shared links, the way back, and a note for phones, which have no keys to ride with.
+ * The files are not in `public/premix` because their index.html could then be served here instead.
  *
- * To update the game, run this in its repo, then commit `public/premix` here:
- *   npm run build -- --outDir <this repo>/public/premix --emptyOutDir
+ * To update the game, run this in its repo, then commit `public/games/premix` here:
+ *   npm run build -- --outDir <this repo>/public/games/premix --emptyOutDir
  */
 export const dynamic = "force-static";
 
@@ -67,11 +68,11 @@ const NOTE = `
 
 export function GET() {
   const game = readFileSync(
-    join(process.cwd(), "public/premix/index.html"),
+    join(process.cwd(), "public/games/premix/index.html"),
     "utf8",
   );
   const page = game
-    .replace("<head>", '<head>\n    <base href="/premix/" />')
+    .replace("<head>", '<head>\n    <base href="/games/premix/" />')
     .replace("</head>", HEAD)
     .replace("</body>", NOTE);
   return new Response(page, {

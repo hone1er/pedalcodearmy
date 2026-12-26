@@ -94,7 +94,7 @@ const config = {
       },
       {
         // PREMIX: these files get a new name whenever they change, so browsers may keep them.
-        source: "/premix/assets/:path*",
+        source: "/games/premix/assets/:path*",
         headers: [
           {
             key: "Cache-Control",
